@@ -7,6 +7,12 @@ use std::{
     mem::{size_of, zeroed},
     ptr::null_mut,
 };
+const APP_NAME: &str = "Instant Label Printer";
+const APP_VERSION: &str = "2.1.0";
+const APP_AUTHOR: &str = "designlook";
+const APP_YEAR: &str = "2026";
+const GITHUB_URL: &str = "https://github.com/designlook/Instant-Label-Printer-Rust";
+const DONATE_URL: &str = "https://buymeacoffee.com/3ubdnxapag";
 type H = *mut c_void;
 fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(Some(0)).collect()
@@ -155,7 +161,7 @@ static mut HINT: H = null_mut();
 static mut BUTTON: H = null_mut();
 static mut PREVIEW_BUTTON: H = null_mut();
 unsafe fn message(owner: H, msg: &str) {
-    MessageBoxW(owner, wide(msg).as_ptr(), wide("Dymo Label").as_ptr(), 0x40);
+    MessageBoxW(owner, wide(msg).as_ptr(), wide(APP_NAME).as_ptr(), 0x40);
 }
 unsafe fn child(parent: H, class: &str, label: &str, style: u32, id: usize, instance: H) -> H {
     let h = CreateWindowExW(
@@ -197,6 +203,7 @@ unsafe extern "system" fn window_proc(w: H, m: u32, a: usize, b: isize) -> isize
             margin_create(w, inst);
             qr_create(w, inst);
             ui_create(w, inst);
+            APP_READY = true;
             SetFocus(TOP_EDIT);
             0
         }
@@ -235,8 +242,11 @@ unsafe extern "system" fn window_proc(w: H, m: u32, a: usize, b: isize) -> isize
             if a & 0xffff == 121 && (a >> 16) == 0 {
                 ui_printer_properties(w);
             }
+            if a & 0xffff == 122 && (a >> 16) == 0 {
+                ui_about(w);
+            }
             if a & 0xffff == 102 && (a >> 16) == 0 {
-                print_direct(w, false);
+                print_direct(w);
             }
             live_schedule(w);
             0
@@ -245,6 +255,20 @@ unsafe extern "system" fn window_proc(w: H, m: u32, a: usize, b: isize) -> isize
             if a == 1 {
                 KillTimer(w, 1);
                 live_refresh(w);
+            }
+            0
+        }
+        0x8001 => {
+            let outcome = PRINT_RESULT.lock().ok().and_then(|mut slot| slot.take());
+            PRINTING.store(false, Ordering::SeqCst);
+            if let Some(out) = outcome {
+                match out.result {
+                    Ok(()) => {
+                        record_label_print_id(out.paper_id);
+                        message(w, "Job submitted to the Windows print queue.");
+                    }
+                    Err(e) => message(w, e),
+                }
             }
             0
         }
@@ -315,7 +339,7 @@ fn main() {
         let w = CreateWindowExW(
             0,
             class.as_ptr(),
-            wide("Dymo Label").as_ptr(),
+            wide(APP_NAME).as_ptr(),
             0x00CF0000,
             0x80000000u32 as i32,
             0x80000000u32 as i32,

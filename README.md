@@ -1,8 +1,12 @@
-# Dymo LabelWriter App (Rust)
+# Instant Label Printer
 
-A compact, portable Windows app written in Rust for printing labels on a **DYMO LabelWriter 400 Turbo**. It uses the installed DYMO printer driver and the Windows print queue directly — no installer, no external runtime, and no telemetry.
+A compact, portable Windows app written in Rust for printing labels on **DYMO LabelWriter printers** and **regular printers** (laser, inkjet, PDF, etc.).
 
-![Dymo Label main window](screenshots/main-window.png)
+**Zero bloat. No ads. No tracking. Does not require internet.**
+
+[GitHub](https://github.com/designlook/Instant-Label-Printer-Rust) · [Support on Buy Me a Coffee](https://buymeacoffee.com/3ubdnxapag)
+
+![Instant Label Printer main window](screenshots/main-window.png)
 
 ## Screenshots
 
@@ -14,63 +18,88 @@ A compact, portable Windows app written in Rust for printing labels on a **DYMO 
 
 ![Single body template with date](screenshots/single-body.png)
 
+### About dialog
+
+![About Instant Label Printer](screenshots/about.png)
+
 Screenshots use demo text (`ACME SUPPLY CO.`, `123 Main Street`, `Springfield, IL 62704`).
 
 ## Features
 
-- **Portable Windows app** — single executable, no installer, no runtime dependency.
+- **Portable Windows app** — one small executable, no installer, no runtime dependency, no background service.
+- **One app for label and normal printers** — detect installed Windows printers automatically, prefer DYMO queues, and choose any installed printer from the **Printer** list. Label/paper sizes are read from the selected driver.
+- **DYMO LabelWriter support** — tested with DYMO LabelWriter 400 Turbo; the same generic driver path supports other installed DYMO LabelWriter models that expose paper sizes through their Windows driver.
+- **Normal printer support** — select a regular laser/inkjet/PDF printer and an 8.5×11 or other Page size; the label layout is rendered across the selected page size. Printing runs in the background so the UI stays responsive if a driver stalls.
+- **No-printer safety** — if no printer is installed or the saved printer is no longer available, the app opens without hanging, shows a clear message, and falls back to another available printer while keeping your saved preference.
 - **Template thumbnails** — choose a three-section split, a full-label body, or a top/footer split. The section fields shown below the templates match the number of sections in the selected template.
-- **Per-section text and fonts** — each section has its own font family, size, weight, italic style, and script. Font settings are retained between launches.
+- **Per-section fonts** — each section has its own font family, size, weight, italic style, and script. Font settings are retained between launches.
 - **Auto-fit text** — if the selected font size is too large for a section, the text is rendered at the largest size (down to 6 pt) that fits all of the section's wrapped text.
-- **Live preview** — approximate label rendering on the right side updates as settings and text change.
+- **Live preview** — approximate label rendering updates as settings and text change.
 - **QR codes** — tick **QR code** beside a section to print that section's text as a QR code instead of text. QR codes scale to the section and follow alignment. QR text is limited to 213 bytes.
 - **Borders and padding** — optional border around each non-empty section, with padding in inches and border thickness in points.
 - **Page margins and date** — margins in inches inside the printer's minimum inset; optional local date in a selectable position.
-- **Label sizes from the DYMO driver** — sizes come from the installed DYMO driver. The queue and default dimensions must match the loaded label roll.
-- **Frequent label sizes at the top** — after a label size has been printed 5 or more times, it is shown at the top of the **Label size** list, marked with `★`, ordered by frequency, followed by the remaining sizes.
-- **Direct printing** — **Print label** submits one label to the Windows print queue. **Printer properties...** opens the Windows driver properties for the DYMO printer.
-- **Remembers settings** — label size, orientation, alignment, per-section fonts, template, borders/padding, margins, date position, QR options, and print-count history are stored in `%LOCALAPPDATA%\DymoLabel`. Label text and QR content are not saved.
-- **Local only** — no network access, telemetry, or background services.
+- **Frequent label sizes at the top** — after a label/paper size has been printed 5 or more times, it appears at the top of the size list, marked with `★`, ordered by frequency, followed by the remaining sizes.
+- **Remembers your settings** — printer, label size, orientation, alignment, per-section fonts, template, borders/padding, margins, date position, and QR options persist across restarts. If the saved printer is unavailable, another printer is used and the saved preference is kept for when it returns. Label text and QR content are not saved.
+- **About dialog** — the `ℹ` icon at the top-right of the window shows app/version/author/year plus clickable GitHub and donation links.
+- **Zero bloat / privacy** — no ads, no telemetry, no tracking, no background updater, and no internet access required by the app. External links only open in your browser when you click them.
 
 ## Compatibility
 
 - **OS:** 64-bit Windows (developed and tested on Windows 11 Home x64).
-- **Printer:** DYMO LabelWriter 400 Turbo with the official DYMO printer driver installed.
-- **Queue name:** The app currently targets a Windows print queue named exactly `DYMO LabelWriter 400 Turbo`.
+- **Label printers:** DYMO LabelWriter 400 Turbo tested. Other DYMO LabelWriter models are supported through the printer list when their Windows driver exposes paper sizes; not every model has been tested.
+- **Normal printers:** Any installed Windows printer (laser, inkjet, PDF, etc.) whose driver exposes paper sizes can be selected. The layout is rendered on the selected paper size (for example, Letter 8.5×11).
 - **DYMO software:** The DYMO desktop label app and SDK are **not required at runtime**. The app only needs the installed DYMO printer driver and Windows print queue. On the test setup, DYMO Label Software for Desktop Windows v8.7.4 (installer `DLS8Setup8.7.4.exe`) was used to install the DYMO LabelWriter 400 Turbo driver and queue; the DYMO Label app does not need to be open or used by this app.
-- **Driver interface:** Reads label sizes using the Windows printer driver (`DeviceCapabilities`) and prints through the Windows print spooler / GDI.
+- **Driver interface:** Reads paper sizes using the Windows printer driver (`DeviceCapabilities`) and prints through the Windows print spooler / GDI. No exact queue name is required; installed printers are detected automatically.
 - **Rust:** Requires a 64-bit Rust toolchain with the MSVC target to rebuild (tested with `rustc 1.101.0`).
-
-Other DYMO models/queue names are not tested; the queue name is currently fixed in the source.
 
 ## Size and Memory
 
-- **Executable size:** 427.5 KB (`437,760` bytes) — statically linked with the C runtime, no separate runtime redistributable needed.
-- **Runtime memory:** approximately **15 MB working set** and **2.7 MB private memory** while running with the live preview enabled (measured on Windows 11 Home x64; peak working set ~15.2 MB).
-- The process holds about 4 threads and 163 handles at idle with the preview active. Actual figures vary with Windows version, loaded fonts, label complexity, and system-managed shared libraries.
+Measured on Windows 11 Home x64 with the live preview running:
+
+- **Executable size:** 441.5 KB (`452,096` bytes) — statically linked with the C runtime; no separate runtime redistributable.
+- **Runtime memory:** approximately **17.4 MB working set** and **3.2 MB private memory** (peak working set ~17.8 MB).
+- **Process details:** about 8 threads and 194 handles at idle with preview active.
+- Actual figures vary with Windows version, loaded fonts, label complexity, and system-managed shared libraries.
+
+## Memory Comparison vs DYMO Desktop Apps
+
+Measured on the same Windows 11 Home x64 machine with DYMO Label Software v8.7.4 installed. Values are approximate and include shared Windows DLL pages. DYMO apps were launched and measured at idle; no DYMO desktop app is required by Instant Label Printer.
+
+| Application | Install footprint | Executable(s) | Working set | Private memory | Notes |
+|---|---|---:|---:|---:|---|
+| **Instant Label Printer (this app)** | 441.5 KB portable exe, no installer | `InstantLabelPrinter.exe` — 441.5 KB | **~17.4 MB** | **~3.2 MB** | 8 threads, 194 handles; no background service |
+| DYMO QuickPrint (from DYMO Label v8.7.4) | Part of ~99.2 MB DYMO Label install | `DymoQuickPrint.exe` — 1.94 MB | ~55.3 MB | ~33.4 MB | 13 threads, 486 handles |
+| DYMO Label v8.7.4 (`DLS.exe`) | ~99.2 MB estimated (82.7 MB program folder) | `DLS.exe` — 136 KB launcher + libraries | ~136.5 MB | ~101.7 MB | 27 threads, 1,778 handles |
+| DYMO PnP Service (installed with DYMO software) | Included in DYMO install | `DymoPnpService.exe` — 27 KB | ~23.5 MB | ~21.5 MB | Always-on background Windows service |
+
+The DYMO installation also requires the Windows DYMO printer driver/queue, which this app uses but does not bundle. DYMO and LabelWriter are trademarks of their respective owners; this project is independent and not affiliated with DYMO/Newell.
 
 ## How to Run
 
 1. Download or clone this repository.
-2. Install the official DYMO printer driver and make sure the Windows printer queue is named `DYMO LabelWriter 400 Turbo` (DYMO Label Software for Desktop Windows v8.7.4, `DLS8Setup8.7.4.exe`, provides this driver/queue; the DYMO label/software app is not needed at runtime).
-3. Load the label roll and switch the printer on.
+2. Install the needed printer driver:
+   - For a DYMO LabelWriter, install the official DYMO driver/queue (DYMO Label Software for Desktop Windows v8.7.4, `DLS8Setup8.7.4.exe`, provides the tested driver/queue; the DYMO label app is not needed at runtime).
+   - For a normal printer, use its existing Windows driver/queue.
+3. Load the label roll or paper and switch the printer on.
 4. Run:
 
    ```text
-   dist\DymoLabel-v2.exe
+   dist\InstantLabelPrinter.exe
    ```
+
+5. Choose the **Printer**, then choose the **Label size** (or page size) reported by that driver.
 
 No installer is required.
 
 ## How to Install
 
-The app is portable:
+Instant Label Printer is portable:
 
-1. Copy `dist\DymoLabel-v2.exe` to any folder you like (for example, `C:\Tools\DymoLabel\`).
+1. Copy `dist\InstantLabelPrinter.exe` to any folder you like (for example, `C:\Tools\InstantLabelPrinter\`).
 2. Optionally create a desktop shortcut:
-   - Right-click `DymoLabel-v2.exe` → **Show more options** → **Send to** → **Desktop (create shortcut)**.
-   - Or create a shortcut with **Target:** `...\DymoLabel-v2.exe` and **Start in:** the containing folder.
-3. Run it from the shortcut. Settings are saved under `%LOCALAPPDATA%\DymoLabel` and reused on the next launch.
+   - Right-click `InstantLabelPrinter.exe` → **Show more options** → **Send to** → **Desktop (create shortcut)**.
+   - Or create a shortcut with **Target:** `...\InstantLabelPrinter.exe` and **Start in:** the containing folder.
+3. Run it from the shortcut. Settings are stored under `%LOCALAPPDATA%\DymoLabel` (kept for compatibility with earlier versions) and reused on the next launch.
 
 If Windows shows an unknown-publisher warning for a downloaded copy, use **More info** → **Run anyway** (the executable is built locally from the source in `src/`).
 
@@ -90,13 +119,13 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 This builds:
 
 ```text
-dist\DymoLabel-v2.exe
+dist\InstantLabelPrinter.exe
 ```
 
 Or run `rustc` directly:
 
 ```powershell
-rustc --edition 2021 -C opt-level=z -C panic=abort -C target-feature=+crt-static -C strip=symbols src/main.rs -o dist/DymoLabel-v2.exe
+rustc --edition 2021 -C opt-level=z -C panic=abort -C target-feature=+crt-static -C strip=symbols src/main.rs -o dist/InstantLabelPrinter.exe
 ```
 
 The app uses `include!` to assemble the Rust source modules into one crate; no Cargo project or external crates are required.
@@ -105,26 +134,26 @@ The app uses `include!` to assemble the Rust source modules into one crate; no C
 
 ```text
 .
-├─ src/                     Rust source files
-│  ├─ main.rs               Win32 window, message loop, startup
-│  ├─ direct.rs             Print submission and settings persistence
-│  ├─ extras.rs             Label sizes, fonts, alignment, frequent sizes
-│  ├─ render.rs             Printing/preview layout and text auto-fit
-│  ├─ sections.rs           Section controls and template definitions
-│  ├─ gallery.rs            Template thumbnail drawing and commands
-│  ├─ ui.rs                 UI layout and section-row visibility
-│  ├─ live.rs               Live preview generation and refresh timer
-│  ├─ preview.rs            Enhanced-metafile preview window
-│  ├─ qr.rs                 QR code encoder
-│  ├─ qr_controls.rs        QR checkbox state
-│  ├─ margins.rs            Page margin controls
-│  ├─ date.rs               Local date text and position
-│  ├─ section_fonts.rs      Per-section font persistence
+├─ src/                         Rust source files
+│  ├─ main.rs                   Win32 window, message loop, app metadata
+│  ├─ direct.rs                 Async background print job + DEVMODE handling
+│  ├─ extras.rs                 Printer detection, paper sizes, fonts, frequent sizes
+│  ├─ render.rs                 Rendering, text auto-fit, snapshot config
+│  ├─ sections.rs               Section controls and templates
+│  ├─ gallery.rs                Template thumbnails and commands
+│  ├─ ui.rs                     Layout, About dialog, settings button
+│  ├─ live.rs                   Live preview generation/refresh
+│  ├─ preview.rs                Enhanced-metafile preview window
+│  ├─ qr.rs                     QR code encoder
+│  ├─ qr_controls.rs            QR checkbox state
+│  ├─ margins.rs                Page margin controls
+│  ├─ date.rs                   Local date text and position
+│  ├─ section_fonts.rs          Per-section font persistence
 │  └─ ...
 ├─ dist/
-│  └─ DymoLabel-v2.exe      Prebuilt portable executable
-├─ screenshots/             README screenshots
-├─ build.ps1                Build script
+│  └─ InstantLabelPrinter.exe   Prebuilt portable executable
+├─ screenshots/                 README screenshots (main, single-body, About)
+├─ build.ps1                    Build script
 ├─ README.md
 └─ .gitignore
 ```
@@ -139,22 +168,36 @@ Settings are stored per Windows user in:
 
 | File | Contents |
 |---|---|
-| `settings.bin` | Saved Windows printer DEVMODE (orientation/label size) |
+| `printer.txt` | Selected printer (falls back safely if unavailable) |
+| `settings.bin` | Saved Windows printer DEVMODE (orientation/size) |
+| `settings_printer.txt` | Printer associated with `settings.bin` |
 | `layout.txt` | Template selection, border, padding, border width |
 | `appearance.txt` | Default font appearance and alignment |
 | `section_fonts.txt` | Per-section font family, size, weight, italic, script |
 | `margins.txt` | Page margins |
 | `date.txt` | Date position |
 | `qr-modes.txt` | QR enabled state for each section |
-| `label_counts.txt` | Print count per label size (drives frequent sizes) |
+| `label_counts.txt` | Print count per size (drives frequent sizes) |
 
-Label text and QR content are intentionally not saved.
+All of the above are kept across restarts. If the saved printer is no longer installed, another installed printer is used automatically and the saved preference is retained. Label text and QR content are intentionally not saved.
 
 ## Troubleshooting
 
-- **Preview unavailable / DYMO printer not found:** Confirm the driver is installed and the Windows queue is named exactly `DYMO LabelWriter 400 Turbo`.
-- **Print job stays in the Windows queue:** Check that the LabelWriter is powered on, connected via USB, and loaded with labels. Clear stuck jobs from the Windows print queue and try again. The app submits a normal Windows print job; the printer/driver must accept it.
+- **No printers found:** Install a printer driver. The app still opens and remains usable; the Printer list shows `No printers found` and the size list shows `No paper sizes available`.
+- **Previously selected printer disappeared:** The app falls back to the default/first available printer and keeps your saved preference for when it returns.
+- **Preview unavailable / selected printer not found:** Confirm the driver is installed and pick the printer in the **Printer** list.
+- **Print job stays in the Windows queue:** Check that the printer is powered on, connected, and loaded. Clear stuck jobs from the Windows print queue and try again. Printing runs in the background, so the app does not freeze while a driver waits.
+- **Using a normal printer:** Choose the printer and an appropriate Paper size (such as Letter 8.5×11). The layout is printed across the full selected page size, not on a label roll.
 - **Text is too small or wraps:** Reduce the amount of text, reduce padding, change the template, or choose a larger section.
-- **Label dimensions look wrong:** Dimensions come from the DYMO driver. Compare the selected size against the loaded roll.
+- **Label dimensions look wrong:** Dimensions come from the selected printer driver. Compare the selected size against the loaded roll or paper.
 - **QR code will not fit:** Use a larger section, reduce padding, or shorten the QR text (maximum 213 bytes).
-- **Shortcut opens the wrong copy:** Point the shortcut at `dist\DymoLabel-v2.exe` and set **Start in** to the folder containing it.
+- **Shortcut opens the wrong copy:** Point the shortcut at `dist\InstantLabelPrinter.exe` and set **Start in** to the folder containing it.
+
+## Support
+
+If Instant Label Printer is useful to you, you can support development:
+
+**[Buy Me a Coffee](https://buymeacoffee.com/3ubdnxapag)**
+
+- GitHub: https://github.com/designlook/Instant-Label-Printer-Rust
+- Donation: https://buymeacoffee.com/3ubdnxapag

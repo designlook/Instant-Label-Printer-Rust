@@ -1,6 +1,6 @@
 #[repr(C)] struct MinMaxInfo { reserved:Point, max_size:Point, max_pos:Point, min_track:Point, max_track:Point }
 #[link(name="user32")] extern "system" { fn SetTimer(w:H,id:usize,ms:u32,cb:*const c_void)->usize; fn KillTimer(w:H,id:usize)->i32; fn InvalidateRect(w:H,r:*const Rect,erase:i32)->i32; }
-static mut LIVE_HWND:H=null_mut(); static mut LIVE_DC:H=null_mut(); static mut LIVE_SIZE:i32=-1; static mut LIVE_ORIENT:i32=-1; static mut LIVE_ERROR:&str="Loading preview...";
+static mut LIVE_HWND:H=null_mut(); static mut LIVE_DC:H=null_mut(); static mut LIVE_SIZE:i32=-1; static mut LIVE_ORIENT:i32=-1; static mut LIVE_PRINTER:String=String::new(); static mut LIVE_ERROR:&str="Loading preview...";
 unsafe extern "system" fn live_proc(w:H,m:u32,a:usize,b:isize)->isize {
     match m {
         0x000f => { let mut p:PaintInfo=zeroed(); let dc=BeginPaint(w,&mut p); if !dc.is_null() {
@@ -20,22 +20,23 @@ unsafe fn live_create(owner:H,inst:H) {
 unsafe fn live_schedule(owner:H) { if !LIVE_HWND.is_null() {SetTimer(owner,1,300,null());} }
 unsafe fn live_destroy(owner:H) {KillTimer(owner,1); if !LIVE_DC.is_null() {DeleteDC(LIVE_DC); LIVE_DC=null_mut();} if !PREVIEW_EMF.is_null() {DeleteEnhMetaFile(PREVIEW_EMF); PREVIEW_EMF=null_mut();} LIVE_HWND=null_mut(); }
 unsafe fn live_make_dc(owner:H)->Result<H,&'static str> {
-    let mut name=wide("DYMO LabelWriter 400 Turbo"); let mut printer:H=null_mut(); if OpenPrinterW(name.as_mut_ptr(),&mut printer,null_mut())==0 {return Err("Preview unavailable: DYMO printer not found.");}
+    if PRINTER_NAME.is_empty() { return Err("Preview unavailable: no printer installed."); }
+    let mut name=printer_wide(); let mut printer:H=null_mut(); if OpenPrinterW(name.as_mut_ptr(),&mut printer,null_mut())==0 {return Err("Preview unavailable: selected printer not found.");}
     let result=(|| -> Result<H,&'static str> {
         let size=DocumentPropertiesW(owner,printer,name.as_mut_ptr(),null_mut(),null_mut(),0); if size<=0||size>1048576 {return Err("Could not read printer settings.");}
         let len=size as usize; let mut mode=vec![0u32;(len+3)/4]; if DocumentPropertiesW(owner,printer,name.as_mut_ptr(),mode.as_mut_ptr().cast(),null_mut(),2)!=1 {return Err("Could not load printer defaults.");}
-        if let Some(bytes)=settings_path().and_then(|p|std::fs::read(p).ok()).filter(|b|b.len()==len) {let mut old=vec![0u32;(len+3)/4]; std::ptr::copy_nonoverlapping(bytes.as_ptr(),old.as_mut_ptr().cast::<u8>(),len); if DocumentPropertiesW(owner,printer,name.as_mut_ptr(),mode.as_mut_ptr().cast(),old.as_mut_ptr().cast(),10)!=1 {DocumentPropertiesW(owner,printer,name.as_mut_ptr(),mode.as_mut_ptr().cast(),null_mut(),2);}}
+        if settings_printer_matches() { if let Some(bytes)=settings_path().and_then(|p|std::fs::read(p).ok()).filter(|b|b.len()==len) {let mut old=vec![0u32;(len+3)/4]; std::ptr::copy_nonoverlapping(bytes.as_ptr(),old.as_mut_ptr().cast::<u8>(),len); if DocumentPropertiesW(owner,printer,name.as_mut_ptr(),mode.as_mut_ptr().cast(),old.as_mut_ptr().cast(),10)!=1 {DocumentPropertiesW(owner,printer,name.as_mut_ptr(),mode.as_mut_ptr().cast(),null_mut(),2);}} }
         let mut input=mode.clone(); if !apply_paper(&mut input,len) {return Err("Choose a valid label size.");} if DocumentPropertiesW(owner,printer,name.as_mut_ptr(),mode.as_mut_ptr().cast(),input.as_mut_ptr().cast(),10)!=1 {return Err("The driver rejected this label size or orientation.");}
         let driver=wide("WINSPOOL"); let dc=CreateDCW(driver.as_ptr(),name.as_ptr(),null(),mode.as_ptr().cast()); if dc.is_null() {Err("Could not create preview context.")} else {Ok(dc)}
     })(); ClosePrinter(printer); result
 }
-unsafe fn live_build_emf(dc:H,body:&[u16])->Result<(H,f64),&'static str> {
-    let (w,h,dx,dy)=(GetDeviceCaps(dc,8),GetDeviceCaps(dc,10),GetDeviceCaps(dc,88),GetDeviceCaps(dc,90)); if w<=0||h<=0||dx<=0||dy<=0 {return Err("The printer did not report a usable label area.");}
+unsafe fn live_build_emf(dc:H,cfg:&RenderConfig)->Result<(H,f64),&'static str> {
+    let (w,h,dx,dy)=label_metrics(dc); if w<=0||h<=0||dx<=0||dy<=0 {return Err("The printer did not report a usable label area.");}
     let frame=Rect {left:0,top:0,right:((w as i64*2540)/dx as i64).max(1) as i32,bottom:((h as i64*2540)/dy as i64).max(1) as i32}; let meta=CreateEnhMetaFileW(dc,null(),&frame,null()); if meta.is_null() {return Err("Could not create preview.");}
-    let result=draw_label(meta,body,(w,h,dx,dy),false); let emf=CloseEnhMetaFile(meta); if let Err(e)=result {if !emf.is_null(){DeleteEnhMetaFile(emf);} return Err(e);} if emf.is_null() {return Err("Could not finish preview.");} Ok((emf,(w as f64/dx as f64)/(h as f64/dy as f64)))
+    let result=draw_label(meta,cfg,(w,h,dx,dy),false); let emf=CloseEnhMetaFile(meta); if let Err(e)=result {if !emf.is_null(){DeleteEnhMetaFile(emf);} return Err(e);} if emf.is_null() {return Err("Could not finish preview.");} Ok((emf,(w as f64/dx as f64)/(h as f64/dy as f64)))
 }
 unsafe fn live_refresh(owner:H) {
-    let size=cb_sel(SIZE_BOX); let orient=cb_sel(ORIENT_BOX); if size!=LIVE_SIZE||orient!=LIVE_ORIENT {if !LIVE_DC.is_null(){DeleteDC(LIVE_DC); LIVE_DC=null_mut();} LIVE_SIZE=size; LIVE_ORIENT=orient;}
-    let result=(|| -> Result<(H,f64),&'static str> { if LIVE_DC.is_null() {LIVE_DC=live_make_dc(owner)?;} let n=GetWindowTextLengthW(EDIT); let mut body=vec![0u16;(n.max(0) as usize)+1]; let got=GetWindowTextW(EDIT,body.as_mut_ptr(),body.len() as i32); body.truncate(got.max(0) as usize); live_build_emf(LIVE_DC,&body) })();
+    let size=cb_sel(SIZE_BOX); let orient=cb_sel(ORIENT_BOX); let pr=PRINTER_NAME.clone(); if size!=LIVE_SIZE||orient!=LIVE_ORIENT||pr!=LIVE_PRINTER {if !LIVE_DC.is_null(){DeleteDC(LIVE_DC); LIVE_DC=null_mut();} LIVE_SIZE=size; LIVE_ORIENT=orient; LIVE_PRINTER=pr;}
+    let result=(|| -> Result<(H,f64),&'static str> { if LIVE_DC.is_null() {LIVE_DC=live_make_dc(owner)?;} let n=GetWindowTextLengthW(EDIT); let mut body=vec![0u16;(n.max(0) as usize)+1]; let got=GetWindowTextW(EDIT,body.as_mut_ptr(),body.len() as i32); body.truncate(got.max(0) as usize); let cfg=capture_render_config(&body)?; live_build_emf(LIVE_DC,&cfg) })();
     if !PREVIEW_EMF.is_null(){DeleteEnhMetaFile(PREVIEW_EMF); PREVIEW_EMF=null_mut();} match result { Ok((emf,aspect)) => {PREVIEW_EMF=emf; PREVIEW_ASPECT=aspect;}, Err(e) => LIVE_ERROR=e } if !LIVE_HWND.is_null(){InvalidateRect(LIVE_HWND,null(),1);}
 }

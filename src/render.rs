@@ -3,14 +3,81 @@ extern "system" {
     fn CreatePen(style: i32, width: i32, color: u32) -> H;
     fn Rectangle(dc: H, left: i32, top: i32, right: i32, bottom: i32) -> i32;
 }
-unsafe fn render_label(dc: H, body: &[u16]) -> Result<(), &'static str> {
-    let metrics = (
+#[derive(Clone)]
+struct RenderConfig {
+    border: bool,
+    padding: f64,
+    thickness: f64,
+    split: i32,
+    uses: [bool; 3],
+    texts: [Vec<u16>; 3],
+    qr_on: [bool; 3],
+    date_pos: i32,
+    date: Vec<u16>,
+    margin: [f64; 4],
+    sec_font: [LogFont; 3],
+    sec_pt: [i32; 3],
+    font: LogFont,
+    alignment: i32,
+}
+fn alignment_flags_for(alignment: i32) -> u32 {
+    match alignment {
+        0 => 0,
+        2 => 2,
+        _ => 1,
+    }
+}
+unsafe fn label_metrics(dc: H) -> (i32, i32, i32, i32) {
+    (
         GetDeviceCaps(dc, 8),
         GetDeviceCaps(dc, 10),
         GetDeviceCaps(dc, 88),
         GetDeviceCaps(dc, 90),
-    );
-    draw_label(dc, body, metrics, true)
+    )
+}
+unsafe fn capture_render_config(body: &[u16]) -> Result<RenderConfig, &'static str> {
+    let (border, padding, thickness) = layout_values()
+        .ok_or("Padding must be 0 to 0.5 inches and border width 0.1 to 12 points.")?;
+    let split = cb_sel(SPLIT_BOX);
+    let uses = template_uses(split);
+    let mut texts = [field_text(TOP_EDIT), body.to_vec(), field_text(FOOT_EDIT)];
+    for i in 0..3 {
+        if !uses[i] {
+            texts[i].clear();
+        }
+    }
+    let qr_on = [qr_enabled(0), qr_enabled(1), qr_enabled(2)];
+    let date_pos = cb_sel(DATE_BOX).clamp(0, 6);
+    let date = if date_pos > 0 {
+        today_text()
+    } else {
+        Vec::new()
+    };
+    let margin = margin_values().ok_or("Page margins must be numbers from 0 to 5 inches.")?;
+    Ok(RenderConfig {
+        border,
+        padding,
+        thickness,
+        split,
+        uses,
+        texts,
+        qr_on,
+        date_pos,
+        date,
+        margin,
+        sec_font: [SEC_FONT[0], SEC_FONT[1], SEC_FONT[2]],
+        sec_pt: [SEC_PT[0], SEC_PT[1], SEC_PT[2]],
+        font: FONT,
+        alignment: ALIGNMENT,
+    })
+}
+unsafe fn render_label(dc: H, body: &[u16]) -> Result<(), &'static str> {
+    let cfg = capture_render_config(body)?;
+    render_label_cfg(dc, &cfg)
+}
+unsafe fn render_label_cfg(dc: H, cfg: &RenderConfig) -> Result<(), &'static str> {
+    let metrics = label_metrics(dc);
+    draw_label(dc, cfg, metrics, true)
 }
 unsafe fn measure_section_text(dc: H, lf: &LogFont, text: &[u16], aw: i32, format: u32) -> Option<(i32, i32)> {
     let f = CreateFontIndirectW(lf);
@@ -46,6 +113,7 @@ unsafe fn measure_section_text(dc: H, lf: &LogFont, text: &[u16], aw: i32, forma
 }
 unsafe fn section_text_fits(
     dc: H,
+    cfg: &RenderConfig,
     i: usize,
     text: &[u16],
     aw: i32,
@@ -55,7 +123,7 @@ unsafe fn section_text_fits(
     dy: i32,
     pt: i32,
 ) -> bool {
-    let mut lf = SEC_FONT[i];
+    let mut lf = cfg.sec_font[i];
     lf.height = -((pt * dy + 360) / 720).max(1);
     lf.width = 0;
     match measure_section_text(dc, &lf, text, aw, format) {
@@ -65,6 +133,7 @@ unsafe fn section_text_fits(
 }
 unsafe fn fit_section_font(
     dc: H,
+    cfg: &RenderConfig,
     i: usize,
     text: &[u16],
     aw: i32,
@@ -73,12 +142,12 @@ unsafe fn fit_section_font(
     format: u32,
     dy: i32,
 ) -> Result<i32, &'static str> {
-    let max_pt = SEC_PT[i];
-    if section_text_fits(dc, i, text, aw, avail_h, py, format, dy, max_pt) {
+    let max_pt = cfg.sec_pt[i];
+    if section_text_fits(dc, cfg, i, text, aw, avail_h, py, format, dy, max_pt) {
         return Ok(max_pt);
     }
     let min_pt = 60;
-    if !section_text_fits(dc, i, text, aw, avail_h, py, format, dy, min_pt) {
+    if !section_text_fits(dc, cfg, i, text, aw, avail_h, py, format, dy, min_pt) {
         return Err("Text does not fit its section even at the smallest font size. Reduce the text or padding, or choose a different split.");
     }
     let mut lo = min_pt;
@@ -86,7 +155,7 @@ unsafe fn fit_section_font(
     let mut best = min_pt;
     while lo <= hi {
         let mid = lo + (hi - lo) / 2;
-        if section_text_fits(dc, i, text, aw, avail_h, py, format, dy, mid) {
+        if section_text_fits(dc, cfg, i, text, aw, avail_h, py, format, dy, mid) {
             best = mid;
             lo = mid + 1;
         } else {
@@ -97,7 +166,7 @@ unsafe fn fit_section_font(
 }
 unsafe fn draw_label(
     dc: H,
-    body: &[u16],
+    cfg: &RenderConfig,
     metrics: (i32, i32, i32, i32),
     printing: bool,
 ) -> Result<(), &'static str> {
@@ -105,23 +174,16 @@ unsafe fn draw_label(
     if width <= 0 || height <= 0 || dx <= 0 || dy <= 0 {
         return Err("The printer did not report a usable label area.");
     }
-    let (border, padding, thickness) = layout_values()
-        .ok_or("Padding must be 0 to 0.5 inches and border width 0.1 to 12 points.")?;
-    let uses = template_uses(cb_sel(SPLIT_BOX));
-    let mut texts = [field_text(TOP_EDIT), body.to_vec(), field_text(FOOT_EDIT)];
-    for i in 0..3 {
-        if !uses[i] {
-            texts[i].clear();
-        }
-    }
+    let (border, padding, thickness) = (cfg.border, cfg.padding, cfg.thickness);
+    let texts = &cfg.texts;
     let mut qrs: [Option<QrCode>; 3] = [None, None, None];
     for i in 0..3 {
         let text = String::from_utf16_lossy(&texts[i]);
-        if qr_enabled(i) && !text.trim().is_empty() {
+        if cfg.qr_on[i] && !text.trim().is_empty() {
             qrs[i] = Some(qr_encode(text.trim())?);
         }
     }
-    let (cuts, den) = match cb_sel(SPLIT_BOX) {
+    let (cuts, den) = match cfg.split {
         0 => ([0, 1, 2, 3], 3),
         1 => ([0, 1, 3, 4], 4),
         2 => ([0, 1, 4, 5], 5),
@@ -133,15 +195,11 @@ unsafe fn draw_label(
         8 => ([0, 2, 2, 3], 3),
         _ => ([0, 1, 3, 4], 4),
     };
-    let date_pos = cb_sel(DATE_BOX).clamp(0, 6);
-    let date = if date_pos > 0 {
-        today_text()
-    } else {
-        Vec::new()
-    };
+    let date_pos = cfg.date_pos;
+    let date = &cfg.date;
     let mx = (dx / 28).max(1);
     let my = (dy / 28).max(1);
-    let margin = margin_values().ok_or("Page margins must be numbers from 0 to 5 inches.")?;
+    let margin = cfg.margin;
     let left_edge = mx + (margin[2] * dx as f64).round() as i32;
     let right_edge = width - mx - (margin[3] * dx as f64).round() as i32;
     let top_edge = my + (margin[0] * dy as f64).round() as i32;
@@ -170,23 +228,23 @@ unsafe fn draw_label(
     if aw <= 0 {
         return Err("The border or padding leaves no printable space.");
     }
-    let format = 0x10 | 0x800 | 0x2000 | alignment_flags();
+    let format = 0x10 | 0x800 | 0x2000 | alignment_flags_for(cfg.alignment);
     let ah = bottom_edge - top_edge;
     if ah <= 0 {
         return Err("Page margins leave no printable area.");
     }
-    let mut fitted_pt = [SEC_PT[0], SEC_PT[1], SEC_PT[2]];
+    let mut fitted_pt = cfg.sec_pt;
     for i in 0..3 {
         if qrs[i].is_some() || String::from_utf16_lossy(&texts[i]).trim().is_empty() {
             continue;
         }
         let y1 = top_edge + ah * cuts[i] / den;
         let y2 = top_edge + ah * cuts[i + 1] / den;
-        fitted_pt[i] = fit_section_font(dc, i, &texts[i], aw, y2 - y1, py, format, dy)?;
+        fitted_pt[i] = fit_section_font(dc, cfg, i, &texts[i], aw, y2 - y1, py, format, dy)?;
     }
     let mut fonts: [H; 4] = [null_mut(); 4];
     for i in 0..3 {
-        let mut lf = SEC_FONT[i];
+        let mut lf = cfg.sec_font[i];
         lf.height = -((fitted_pt[i] * dy + 360) / 720).max(1);
         lf.width = 0;
         fonts[i] = CreateFontIndirectW(&lf);
@@ -200,7 +258,7 @@ unsafe fn draw_label(
         }
     }
     if date_pos > 0 {
-        let mut lf = FONT;
+        let mut lf = cfg.font;
         lf.face = [0; 32];
         for (i, c) in "Segoe UI".encode_utf16().enumerate() {
             lf.face[i] = c;
@@ -286,7 +344,7 @@ unsafe fn draw_label(
                     1 => y1 + (y2 - y1 - drawn) / 2,
                     _ => y2 - py - drawn,
                 };
-                let x = match ALIGNMENT {
+                let x = match cfg.alignment {
                     0 => left,
                     2 => right - drawn,
                     _ => left + (aw - drawn) / 2,
@@ -320,7 +378,7 @@ unsafe fn draw_label(
                 1 => y1 + (y2 - y1 - h) / 2,
                 _ => y2 - py - h,
             };
-            let x = match ALIGNMENT {
+            let x = match cfg.alignment {
                 0 => left,
                 2 => right - tw,
                 _ => left + (aw - tw) / 2,
@@ -346,7 +404,7 @@ unsafe fn draw_label(
         }
         SetBkMode(dc, 1);
         if printing {
-            let title = wide("Dymo Label");
+            let title = wide(APP_NAME);
             let doc = DocInfo {
                 size: std::mem::size_of::<DocInfo>() as i32,
                 name: title.as_ptr(),
