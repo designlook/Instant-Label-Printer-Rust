@@ -18,7 +18,7 @@ unsafe fn gallery_layout(content:i32) {
 unsafe fn gallery_invalidate() { for h in GAL { if !h.is_null() { InvalidateRect(h,null(),1); } } }
 unsafe fn gallery_command(a:usize) {
     let id=a & 0xffff;
-    if (130..=138).contains(&id) && (a>>16)==0 { SendMessageW(SPLIT_BOX,0x14e,id-130,0); gallery_invalidate(); ui_apply_template(); if APP_READY && layout_values().is_some() { save_layout(); } }
+    if (130..=138).contains(&id) && (a>>16)==0 { SendMessageW(SPLIT_BOX,0x14e,id-130,0); sync_valign_controls(); gallery_invalidate(); ui_apply_template(); if APP_READY && layout_values().is_some() { save_layout(); } }
     if (140..=145).contains(&id) && (a>>16)==0 { sync_sec_fonts(); let i=(id-140)/2; let delta=if id%2==0 {-10} else {10}; SEC_PT[i]=(SEC_PT[i]+delta).clamp(60,1200); save_sec_fonts(); update_sec_button(i); }
     if id==104 || id==105 { gallery_invalidate(); }
 }

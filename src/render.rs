@@ -19,6 +19,7 @@ struct RenderConfig {
     sec_pt: [i32; 3],
     font: LogFont,
     alignment: i32,
+    valign: [i32; 3],
 }
 fn alignment_flags_for(alignment: i32) -> u32 {
     match alignment {
@@ -54,6 +55,7 @@ unsafe fn capture_render_config(body: &[u16]) -> Result<RenderConfig, &'static s
         Vec::new()
     };
     let margin = margin_values().ok_or("Page margins must be numbers from 0 to 5 inches.")?;
+    let template = split.clamp(0, 8) as usize;
     Ok(RenderConfig {
         border,
         padding,
@@ -69,6 +71,7 @@ unsafe fn capture_render_config(body: &[u16]) -> Result<RenderConfig, &'static s
         sec_pt: [SEC_PT[0], SEC_PT[1], SEC_PT[2]],
         font: FONT,
         alignment: ALIGNMENT,
+        valign: VALIGN[template],
     })
 }
 unsafe fn render_label(dc: H, body: &[u16]) -> Result<(), &'static str> {
@@ -200,8 +203,8 @@ unsafe fn draw_label(
     };
     let date_pos = cfg.date_pos;
     let date = &cfg.date;
-    let mx = (dx / 28).max(1);
-    let my = (dy / 28).max(1);
+    let mx = 0;
+    let my = 0;
     let margin = cfg.margin;
     let left_edge = mx + (margin[2] * dx as f64).round() as i32;
     let right_edge = width - mx - (margin[3] * dx as f64).round() as i32;
@@ -345,10 +348,10 @@ unsafe fn draw_label(
                     return Err("QR code does not fit its section. Use a larger section, less padding, or a different split.");
                 }
                 let drawn = module * total;
-                let y = match i {
+                let y = match cfg.valign[i] {
                     0 => y1 + py,
-                    1 => y1 + (y2 - y1 - drawn) / 2,
-                    _ => y2 - py - drawn,
+                    2 => y2 - py - drawn,
+                    _ => y1 + (y2 - y1 - drawn) / 2,
                 };
                 let x = match cfg.alignment {
                     0 => left,
@@ -379,10 +382,10 @@ unsafe fn draw_label(
             if h <= 0 || tw > aw || h + 2 * py > y2 - y1 {
                 return Err("Text does not fit its section. Use a smaller font, less text, less padding, or a different split.");
             }
-            let y = match i {
+            let y = match cfg.valign[i] {
                 0 => y1 + py,
-                1 => y1 + (y2 - y1 - h) / 2,
-                _ => y2 - py - h,
+                2 => y2 - py - h,
+                _ => y1 + (y2 - y1 - h) / 2,
             };
             let x = match cfg.alignment {
                 0 => left,

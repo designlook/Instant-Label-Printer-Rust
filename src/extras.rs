@@ -222,6 +222,19 @@ unsafe fn extra_command(w:H,a:usize) {
     if APP_READY && (id==112 || id==113) && code==0x300 { if layout_values().is_some() { save_layout(); } }
     if APP_READY && (201..=203).contains(&id) && code==0 { qr_save(); }
     if APP_READY && (id==104 || id==105) && code==1 { save_printer_settings(w); }
+    if APP_READY && (160..=162).contains(&id) && code==1 {
+        let i=(id-160) as usize;
+        let n=cb_sel(VBOX[i]);
+        if (0..=2).contains(&n) {
+            let t=cb_sel(SPLIT_BOX).clamp(0,8) as usize;
+            VALIGN[t][i]=n;
+            save_valign();
+        }
+    }
+    if APP_READY && (id==114 || id==101 || id==115) && code==0x300 {
+        let which=if id==114 {0} else if id==101 {1} else {2};
+        save_text_field(which);
+    }
     if id==107 && code==1 {
         let n=cb_sel(PRINTER_BOX);
         if n>=0 && (n as usize)<PRINTERS.len() {

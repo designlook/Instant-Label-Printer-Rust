@@ -8,7 +8,7 @@ use std::{
     ptr::null_mut,
 };
 const APP_NAME: &str = "Instant Label Printer";
-const APP_VERSION: &str = "2.1.2";
+const APP_VERSION: &str = "2.2.0";
 const APP_AUTHOR: &str = "designlook";
 const APP_YEAR: &str = "2026";
 const GITHUB_URL: &str = "https://github.com/designlook/Instant-Label-Printer-Rust";
@@ -198,6 +198,7 @@ unsafe extern "system" fn window_proc(w: H, m: u32, a: usize, b: isize) -> isize
             create_sections(w, inst);
             BUTTON = child(w, "BUTTON", "Print...", 0x00010000 | 1, 102, inst);
             SendMessageW(EDIT, 0x00C5, 4000, 0);
+            restore_texts();
             live_create(w, inst);
             gallery_create(w, inst);
             margin_create(w, inst);
@@ -359,7 +360,7 @@ fn main() {
         SetFocus(TOP_EDIT);
         let mut msg: Msg = zeroed();
         while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {
-            if ui_tab_from_edit(&msg) {
+            if ui_tab_from_edit(&msg) || ui_select_all_from_edit(&msg) {
                 continue;
             }
             if IsDialogMessageW(w, &mut msg) == 0 {

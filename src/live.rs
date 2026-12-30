@@ -1,5 +1,6 @@
 #[repr(C)] struct MinMaxInfo { reserved:Point, max_size:Point, max_pos:Point, min_track:Point, max_track:Point }
 #[link(name="user32")] extern "system" { fn SetTimer(w:H,id:usize,ms:u32,cb:*const c_void)->usize; fn KillTimer(w:H,id:usize)->i32; fn InvalidateRect(w:H,r:*const Rect,erase:i32)->i32; }
+#[link(name="gdi32")] extern "system" { fn OffsetViewportOrgEx(dc:H,x:i32,y:i32,prev:*mut Point)->i32; }
 static mut LIVE_HWND:H=null_mut(); static mut LIVE_DC:H=null_mut(); static mut LIVE_SIZE:i32=-1; static mut LIVE_ORIENT:i32=-1; static mut LIVE_PRINTER:String=String::new(); static mut LIVE_ERROR:&str="Loading preview...";
 unsafe extern "system" fn live_proc(w:H,m:u32,a:usize,b:isize)->isize {
     match m {
@@ -32,8 +33,12 @@ unsafe fn live_make_dc(owner:H)->Result<H,&'static str> {
 }
 unsafe fn live_build_emf(dc:H,cfg:&RenderConfig)->Result<(H,f64),&'static str> {
     let (w,h,dx,dy)=label_metrics(dc); if w<=0||h<=0||dx<=0||dy<=0 {return Err("The printer did not report a usable label area.");}
-    let frame=Rect {left:0,top:0,right:((w as i64*2540)/dx as i64).max(1) as i32,bottom:((h as i64*2540)/dy as i64).max(1) as i32}; let meta=CreateEnhMetaFileW(dc,null(),&frame,null()); if meta.is_null() {return Err("Could not create preview.");}
-    let result=draw_label(meta,cfg,(w,h,dx,dy),false); let emf=CloseEnhMetaFile(meta); if let Err(e)=result {if !emf.is_null(){DeleteEnhMetaFile(emf);} return Err(e);} if emf.is_null() {return Err("Could not finish preview.");} Ok((emf,(w as f64/dx as f64)/(h as f64/dy as f64)))
+    let pw=GetDeviceCaps(dc,110); let ph=GetDeviceCaps(dc,111);
+    let ox=GetDeviceCaps(dc,112); let oy=GetDeviceCaps(dc,113);
+    let (pw,ph,ox,oy)=if pw>=w&&ph>=h&&pw>0&&ph>0 {(pw,ph,ox.max(0),oy.max(0))} else {(w,h,0,0)};
+    let frame=Rect {left:0,top:0,right:((pw as i64*2540)/dx as i64).max(1) as i32,bottom:((ph as i64*2540)/dy as i64).max(1) as i32}; let meta=CreateEnhMetaFileW(dc,null(),&frame,null()); if meta.is_null() {return Err("Could not create preview.");}
+    if ox>0||oy>0 { OffsetViewportOrgEx(meta,ox,oy,null_mut()); }
+    let result=draw_label(meta,cfg,(w,h,dx,dy),false); let emf=CloseEnhMetaFile(meta); if let Err(e)=result {if !emf.is_null(){DeleteEnhMetaFile(emf);} return Err(e);} if emf.is_null() {return Err("Could not finish preview.");} Ok((emf,(pw as f64/dx as f64)/(ph as f64/dy as f64)))
 }
 unsafe fn live_refresh(owner:H) {
     let size=cb_sel(SIZE_BOX); let orient=cb_sel(ORIENT_BOX); let pr=PRINTER_NAME.clone(); if size!=LIVE_SIZE||orient!=LIVE_ORIENT||pr!=LIVE_PRINTER {if !LIVE_DC.is_null(){DeleteDC(LIVE_DC); LIVE_DC=null_mut();} LIVE_SIZE=size; LIVE_ORIENT=orient; LIVE_PRINTER=pr;}

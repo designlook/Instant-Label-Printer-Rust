@@ -128,16 +128,19 @@ unsafe fn ui_create(w: H, inst: H) {
         MARGIN_EDIT[3],
         TOP_EDIT,
         QR_CHECK[0],
+        VBOX[0],
         SEC_BUTTON[0],
         FONT_MINUS[0],
         FONT_PLUS[0],
         EDIT,
         QR_CHECK[1],
+        VBOX[1],
         SEC_BUTTON[1],
         FONT_MINUS[1],
         FONT_PLUS[1],
         FOOT_EDIT,
         QR_CHECK[2],
+        VBOX[2],
         SEC_BUTTON[2],
         FONT_MINUS[2],
         FONT_PLUS[2],
@@ -205,6 +208,8 @@ unsafe fn ui_layout(left: i32, width: i32, height: i32) {
         (
             TOP_LABEL,
             QR_CHECK[0],
+            VLABEL[0],
+            VBOX[0],
             SEC_BUTTON[0],
             FONT_MINUS[0],
             FONT_PLUS[0],
@@ -213,6 +218,8 @@ unsafe fn ui_layout(left: i32, width: i32, height: i32) {
         (
             BODY_LABEL,
             QR_CHECK[1],
+            VLABEL[1],
+            VBOX[1],
             SEC_BUTTON[1],
             FONT_MINUS[1],
             FONT_PLUS[1],
@@ -221,15 +228,17 @@ unsafe fn ui_layout(left: i32, width: i32, height: i32) {
         (
             FOOT_LABEL,
             QR_CHECK[2],
+            VLABEL[2],
+            VBOX[2],
             SEC_BUTTON[2],
             FONT_MINUS[2],
             FONT_PLUS[2],
             FOOT_EDIT,
         ),
     ];
-    for (i, (label, qr, sec, minus, plus, edit)) in rows.iter().enumerate() {
+    for (i, (label, qr, vlab, vbox, sec, minus, plus, edit)) in rows.iter().enumerate() {
         let show = if uses[i] { 5 } else { 0 };
-        for h in [*label, *qr, *sec, *minus, *plus, *edit] {
+        for h in [*label, *qr, *vlab, *vbox, *sec, *minus, *plus, *edit] {
             if !h.is_null() {
                 ShowWindow(h, show);
             }
@@ -238,9 +247,11 @@ unsafe fn ui_layout(left: i32, width: i32, height: i32) {
             continue;
         }
         let y = ys[i];
-        MoveWindow(*label, 20, y, 70, 25, 1);
-        MoveWindow(*qr, 98, y - 3, 110, 30, 1);
-        MoveWindow(*sec, 220, y - 3, (left - 310).max(1), 30, 1);
+        MoveWindow(*label, 20, y, 50, 25, 1);
+        MoveWindow(*qr, 74, y - 3, 86, 30, 1);
+        MoveWindow(*vlab, 162, y, 48, 25, 1);
+        MoveWindow(*vbox, 212, y - 3, 74, 130, 1);
+        MoveWindow(*sec, 292, y - 3, (left - 386).max(130), 30, 1);
         MoveWindow(*minus, left - 84, y - 3, 30, 30, 1);
         MoveWindow(*plus, left - 50, y - 3, 30, 30, 1);
         MoveWindow(*edit, 20, y + 32, content, hs[i], 1);
@@ -324,6 +335,25 @@ unsafe fn ui_tab_from_edit(m: &Msg) -> bool {
         return false;
     }
     SetFocus(to);
+    true
+}
+unsafe fn ui_select_all_from_edit(m: &Msg) -> bool {
+    if m.message != 0x100 || m.wparam != 0x41 || GetKeyState(0x11) >= 0 || GetKeyState(0x12) < 0 {
+        return false;
+    }
+    let h = m.hwnd;
+    let mut is_edit = h == EDIT || h == TOP_EDIT || h == FOOT_EDIT || h == PAD_EDIT || h == WIDTH_EDIT;
+    if !is_edit {
+        for i in 0..4 {
+            if h == MARGIN_EDIT[i] {
+                is_edit = true;
+            }
+        }
+    }
+    if !is_edit {
+        return false;
+    }
+    SendMessageW(h, 0x00B1, 0, -1);
     true
 }
 
