@@ -1,4 +1,6 @@
 static mut UI_FONT: H = null_mut();
+static mut UI_SECTION_FONT: H = null_mut();
+static mut UI_PRIMARY_FONT: H = null_mut();
 static mut UI_LINK_FONT: H = null_mut();
 static mut UI_HEADING_FONT: H = null_mut();
 static mut UI_TEXT_HEADING: H = null_mut();
@@ -81,17 +83,59 @@ unsafe fn ui_create(w: H, inst: H) {
         0,
         wide("Segoe UI").as_ptr(),
     );
-    UI_TEXT_HEADING = child(w, "STATIC", "2. Label text", 0, 0, inst);
-    UI_PREVIEW_HEADING = child(w, "STATIC", "Live preview (approximate)", 0, 0, inst);
+    UI_SECTION_FONT = CreateFontW(
+        -15,
+        0,
+        0,
+        0,
+        600,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        5,
+        0,
+        wide("Segoe UI").as_ptr(),
+    );
+    UI_PRIMARY_FONT = CreateFontW(
+        -16,
+        0,
+        0,
+        0,
+        600,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        5,
+        0,
+        wide("Segoe UI").as_ptr(),
+    );
+    UI_TEXT_HEADING = child(w, "STATIC", "Label text", 0, 0, inst);
+    UI_PREVIEW_HEADING = child(w, "STATIC", "Live preview", 0, 0, inst);
     let heading = if UI_HEADING_FONT.is_null() {
         ui_font()
     } else {
         UI_HEADING_FONT
     };
-    for h in [HINT, UI_TEXT_HEADING, UI_PREVIEW_HEADING] {
+    for h in [HINT, UI_TEXT_HEADING, UI_PREVIEW_HEADING, SPLIT_LABEL] {
         SendMessageW(h, 0x30, heading as usize, 1);
     }
-    SetWindowTextW(SPLIT_LABEL, wide("Templates").as_ptr());
+    let section_font = if UI_SECTION_FONT.is_null() {
+        ui_font()
+    } else {
+        UI_SECTION_FONT
+    };
+    for h in [TOP_LABEL, BODY_LABEL, FOOT_LABEL] {
+        if !h.is_null() {
+            SendMessageW(h, 0x30, section_font as usize, 1);
+        }
+    }
+    SetWindowTextW(SPLIT_LABEL, wide("Template and page").as_ptr());
     SetWindowTextW(BUTTON, wide("Print label").as_ptr());
     UI_SETTINGS = child(
         w,
@@ -126,6 +170,7 @@ unsafe fn ui_create(w: H, inst: H) {
         MARGIN_EDIT[1],
         MARGIN_EDIT[2],
         MARGIN_EDIT[3],
+        V_OFFSET_EDIT,
         TOP_EDIT,
         QR_CHECK[0],
         VBOX[0],
@@ -151,57 +196,111 @@ unsafe fn ui_create(w: H, inst: H) {
         SetWindowPos(h, after, 0, 0, 0, 0, 0x13);
         after = h;
     }
+    for h in [EDIT, TOP_EDIT, FOOT_EDIT] {
+        SendMessageW(h, 0x00D3, 3, 0x00080008);
+    }
+    for h in [PAD_EDIT, WIDTH_EDIT, V_OFFSET_EDIT, MARGIN_EDIT[0], MARGIN_EDIT[1], MARGIN_EDIT[2], MARGIN_EDIT[3]] {
+        SendMessageW(h, 0x00D3, 3, 0x00010001);
+    }
+}
+fn tc(r: u8, g: u8, b: u8) -> u32 {
+    r as u32 | ((g as u32) << 8) | ((b as u32) << 16)
+}
+fn col_canvas() -> u32 { tc(244, 245, 247) }
+fn col_border() -> u32 { tc(220, 225, 232) }
+fn col_accent() -> u32 { tc(31, 111, 97) }
+fn col_accent_dark() -> u32 { tc(24, 86, 75) }
+fn col_accent_soft() -> u32 { tc(232, 243, 239) }
+fn col_muted() -> u32 { tc(107, 114, 128) }
+fn col_live_bg() -> u32 { tc(238, 242, 246) }
+fn col_shadow() -> u32 { tc(214, 220, 228) }
+fn col_divider() -> u32 { tc(232, 236, 241) }
+fn col_tile_border() -> u32 { tc(217, 222, 229) }
+fn col_tile_ink() -> u32 { tc(124, 133, 146) }
+fn col_tile_dash() -> u32 { tc(170, 178, 190) }
+const UI_DIV_Y: i32 = 458;
+#[link(name = "gdi32")]
+extern "system" {
+    fn CreateSolidBrush(color: u32) -> H;
+    fn RoundRect(dc: H, left: i32, top: i32, right: i32, bottom: i32, w: i32, h: i32) -> i32;
 }
 unsafe fn ui_layout(left: i32, width: i32, height: i32) {
     UI_LEFT = left;
     UI_WIDTH = width;
     UI_HEIGHT = height;
-    let content = (left - 40).max(1);
-    let size_w = (left - 270).max(200);
-    MoveWindow(HINT, 20, 14, 150, 26, 1);
-    MoveWindow(PRINTER_LABEL, 178, 16, 55, 22, 1);
-    MoveWindow(PRINTER_BOX, 236, 10, (left - 359).max(170), 240, 1);
-    MoveWindow(UI_SETTINGS, (left - 115).max(20), 10, 95, 34, 1);
-    MoveWindow(UI_ABOUT, (width - 56).max(left + 20), 12, 36, 32, 1);
-    MoveWindow(SIZE_LABEL, 20, 50, size_w, 22, 1);
-    MoveWindow(SIZE_BOX, 20, 74, size_w, 240, 1);
-    MoveWindow(ORIENT_LABEL, left - 230, 50, 210, 22, 1);
-    MoveWindow(ORIENT_BOX, left - 230, 74, 210, 200, 1);
-    MoveWindow(ALIGN_LABEL, 20, 122, 220, 22, 1);
-    MoveWindow(ALIGN_BOX, 20, 146, 220, 180, 1);
-    MoveWindow(DATE_LABEL, 260, 122, (left - 280).max(1), 22, 1);
-    MoveWindow(DATE_BOX, 260, 146, (left - 280).max(1), 200, 1);
-    MoveWindow(SPLIT_LABEL, 20, 190, content, 22, 1);
-    gallery_layout(content);
-    MoveWindow(BORDER_BOX, 20, 318, 210, 30, 1);
-    MoveWindow(PAD_LABEL, 236, 323, 90, 24, 1);
-    MoveWindow(PAD_EDIT, 330, 318, 65, 30, 1);
-    MoveWindow(WIDTH_LABEL, 414, 323, 90, 24, 1);
-    MoveWindow(WIDTH_EDIT, 510, 318, 65, 30, 1);
-    margin_layout(content);
-    MoveWindow(UI_TEXT_HEADING, 20, 420, content, 25, 1);
+    let cx = 36;
+    let cr = (left - 28).max(cx + 1);
+    let cw = (cr - cx).max(1);
+
+    MoveWindow(HINT, cx, 30, cw, 24, 1);
+    let field_x = cx + 104;
+    let field_w = (cw - 104).max(140);
+    MoveWindow(PRINTER_LABEL, cx, 59, 96, 22, 1);
+    let settings_w = 94;
+    let printer_w = (field_w - settings_w - 8).max(120);
+    MoveWindow(PRINTER_BOX, field_x, 56, printer_w, 200, 1);
+    MoveWindow(UI_SETTINGS, cr - settings_w, 56, settings_w, 30, 1);
+    MoveWindow(SIZE_LABEL, cx, 91, 96, 22, 1);
+    MoveWindow(SIZE_BOX, field_x, 88, field_w, 240, 1);
+    MoveWindow(ORIENT_LABEL, cx, 125, 96, 22, 1);
+    MoveWindow(ORIENT_BOX, field_x, 122, field_w, 180, 1);
+    MoveWindow(ALIGN_LABEL, cx, 159, 96, 22, 1);
+    MoveWindow(ALIGN_BOX, field_x, 156, field_w, 160, 1);
+    MoveWindow(DATE_LABEL, cx, 193, 96, 22, 1);
+    MoveWindow(DATE_BOX, field_x, 190, field_w, 170, 1);
+
+    MoveWindow(SPLIT_LABEL, cx, 254, cw, 24, 1);
+    let tile_gap = 6;
+    let tile_w = ((cw - 4 * tile_gap) / 5).max(1);
+    for i in 0..9 {
+        MoveWindow(
+            GAL[i],
+            cx + (i % 5) as i32 * (tile_w + tile_gap),
+            286 + (i / 5) as i32 * 48,
+            tile_w,
+            42,
+            1,
+        );
+    }
+
+    MoveWindow(BORDER_BOX, cx, 386, 164, 26, 1);
+    MoveWindow(PAD_LABEL, cx + 176, 390, 82, 22, 1);
+    MoveWindow(PAD_EDIT, cx + 258, 384, 62, 28, 1);
+    MoveWindow(WIDTH_LABEL, cx + 334, 390, 84, 22, 1);
+    MoveWindow(WIDTH_EDIT, cx + 418, 384, 62, 28, 1);
+
+    MoveWindow(MARGIN_LABEL, cx, 422, cw, 18, 1);
+    let m_label = 52;
+    let m_gap_l = 4;
+    let m_gap_c = 10;
+    let m_edit_w = ((cw - 5 * (m_label + m_gap_l + m_gap_c)) / 5).max(40);
+    let mcw = m_label + m_gap_l + m_edit_w + m_gap_c;
+    for i in 0..4 {
+        let x = cx + i as i32 * mcw;
+        MoveWindow(MARGIN_NAME[i], x, 446, m_label, 26, 1);
+        MoveWindow(MARGIN_EDIT[i], x + m_label + m_gap_l, 442, m_edit_w, 28, 1);
+    }
+    let vx = cx + 4 * mcw;
+    MoveWindow(V_OFFSET_LABEL, vx, 446, m_label, 26, 1);
+    MoveWindow(V_OFFSET_EDIT, vx + m_label + m_gap_l, 442, m_edit_w, 28, 1);
+
+    MoveWindow(UI_TEXT_HEADING, cx, 504, cw, 24, 1);
     let uses = template_uses(cb_sel(SPLIT_BOX));
-    let (ys, hs): ([i32; 3], [i32; 3]) = match cb_sel(SPLIT_BOX) {
-        5 => {
-            let y = 452;
-            ([0, y, 0], [0, (height - 62 - (y + 32)).max(30), 0])
-        }
+    let sec_gap = 10;
+    let sec_top = 536;
+    let sec_bottom = (height - 30).max(sec_top + 150);
+    let (ys, rh): ([i32; 3], i32) = match cb_sel(SPLIT_BOX) {
+        5 => ([0, sec_top, 0], (sec_bottom - sec_top).max(90)),
         6..=8 => {
-            let y0 = 452;
-            let rowh = ((height - 62 - y0 - 20) / 2).max(60);
-            let y2 = y0 + rowh + 20;
-            (
-                [y0, 0, y2],
-                [
-                    (y2 - 20 - (y0 + 32)).max(30),
-                    0,
-                    (height - 62 - (y2 + 32)).max(30),
-                ],
-            )
+            let rh = ((sec_bottom - sec_top - sec_gap) / 2).max(80);
+            ([sec_top, 0, sec_top + rh + sec_gap], rh)
         }
         _ => {
-            let ys = [452, 554, height - 144];
-            (ys, [50, (ys[2] - 20 - (ys[1] + 32)).max(30), 50])
+            let rh = ((sec_bottom - sec_top - 2 * sec_gap) / 3).max(80);
+            (
+                [sec_top, sec_top + rh + sec_gap, sec_top + 2 * (rh + sec_gap)],
+                rh,
+            )
         }
     };
     let rows = [
@@ -247,42 +346,136 @@ unsafe fn ui_layout(left: i32, width: i32, height: i32) {
             continue;
         }
         let y = ys[i];
-        MoveWindow(*label, 20, y, 50, 25, 1);
-        MoveWindow(*qr, 74, y - 3, 86, 30, 1);
-        MoveWindow(*vlab, 162, y, 48, 25, 1);
-        MoveWindow(*vbox, 212, y - 3, 74, 130, 1);
-        MoveWindow(*sec, 292, y - 3, (left - 386).max(130), 30, 1);
-        MoveWindow(*minus, left - 84, y - 3, 30, 30, 1);
-        MoveWindow(*plus, left - 50, y - 3, 30, 30, 1);
-        MoveWindow(*edit, 20, y + 32, content, hs[i], 1);
+        MoveWindow(*label, cx, y + 1, 50, 24, 1);
+        MoveWindow(*qr, cx + 56, y - 2, 78, 26, 1);
+        MoveWindow(*vlab, cx + 142, y + 1, 46, 24, 1);
+        MoveWindow(*vbox, cx + 192, y - 2, 72, 130, 1);
+        let minus_x = cr - 60;
+        let plus_x = cr - 28;
+        let sec_x = cx + 272;
+        MoveWindow(*sec, sec_x, y - 2, (minus_x - 8 - sec_x).max(80), 28, 1);
+        MoveWindow(*minus, minus_x, y - 2, 28, 28, 1);
+        MoveWindow(*plus, plus_x, y - 2, 28, 28, 1);
+        MoveWindow(*edit, cx, y + 30, cw, (rh - 36).max(40), 1);
     }
-    MoveWindow(BUTTON, 20, (height - 48).max(0), 160, 34, 1);
-    MoveWindow(
-        UI_PREVIEW_HEADING,
-        left + 12,
-        14,
-        (width - left - 82).max(1),
-        26,
-        1,
-    );
+
+    let pref_x = left + 24;
+    let pref_right = width - 32;
+    let pref_w = (pref_right - pref_x).max(120);
+    MoveWindow(UI_PREVIEW_HEADING, pref_x, 34, (pref_w - 48).max(80), 26, 1);
+    MoveWindow(UI_ABOUT, (width - 62).max(left + 24), 32, 30, 30, 1);
     if !LIVE_HWND.is_null() {
-        MoveWindow(
-            LIVE_HWND,
-            left + 12,
-            48,
-            (width - left - 32).max(1),
-            (height - 64).max(1),
-            1,
-        );
+        let live_y = 74;
+        let live_bottom = (height - 84).max(live_y + 80);
+        MoveWindow(LIVE_HWND, pref_x, live_y, pref_w, (live_bottom - live_y).max(60), 1);
     }
+    MoveWindow(BUTTON, pref_x, (height - 70).max(0), 154, 38, 1);
 }
 unsafe fn ui_cleanup() {
     if !UI_FONT.is_null() {
         DeleteObject(UI_FONT);
     }
+    if !UI_SECTION_FONT.is_null() {
+        DeleteObject(UI_SECTION_FONT);
+    }
+    if !UI_PRIMARY_FONT.is_null() {
+        DeleteObject(UI_PRIMARY_FONT);
+    }
     if !UI_HEADING_FONT.is_null() {
         DeleteObject(UI_HEADING_FONT);
     }
+}
+unsafe fn ui_paint(w: H) {
+    let mut ps: PaintInfo = zeroed();
+    let dc = BeginPaint(w, &mut ps);
+    if dc.is_null() {
+        return;
+    }
+    let mut c = Rect { left: 0, top: 0, right: 0, bottom: 0 };
+    GetClientRect(w, &mut c);
+    let bg = CreateSolidBrush(col_canvas());
+    FillRect(dc, &c, bg);
+    DeleteObject(bg);
+    if UI_WIDTH > 0 && UI_LEFT > 0 && UI_HEIGHT > 0 {
+        let pen = CreatePen(0, 1, col_border());
+        let old_pen = SelectObject(dc, pen);
+        let white = CreateSolidBrush(0x00FFFFFF);
+        let old_brush = SelectObject(dc, white);
+        let mut card = |top: i32, bottom: i32| {
+            RoundRect(dc, 16, top, UI_LEFT - 8, bottom, 10, 10);
+        };
+        card(16, 232);
+        card(240, 482);
+        card(490, UI_HEIGHT - 16);
+        let pr = Rect { left: UI_LEFT + 8, top: 16, right: UI_WIDTH - 16, bottom: UI_HEIGHT - 16 };
+        RoundRect(dc, pr.left, pr.top, pr.right, pr.bottom, 10, 10);
+        SelectObject(dc, old_brush);
+        SelectObject(dc, old_pen);
+        DeleteObject(white);
+        DeleteObject(pen);
+        let old_font = SelectObject(dc, ui_font());
+        SetBkMode(dc, 1);
+        SetTextColor(dc, col_muted());
+        let note = wide("Preview updates as you edit");
+        let mut nr = Rect {
+            left: UI_LEFT + 24 + 170,
+            top: UI_HEIGHT - 70 + 8,
+            right: UI_WIDTH - 32,
+            bottom: UI_HEIGHT - 70 + 32,
+        };
+        DrawTextW(dc, note.as_ptr(), (note.len() - 1) as i32, &mut nr, 0x04 | 0x20);
+        SelectObject(dc, old_font);
+    }
+    EndPaint(w, &ps);
+}
+unsafe fn ui_draw_action(b: isize) -> bool {
+    if b == 0 {
+        return false;
+    }
+    let d = &*(b as *const GalleryDraw);
+    if d.id != 102 {
+        return false;
+    }
+    let dc = d.dc;
+    let r = &d.rect;
+    FillRect(dc, r, GetStockObject(0));
+    let pressed = d.state & 0x0001 != 0;
+    let disabled = d.state & 0x0004 != 0;
+    let fill = if disabled {
+        tc(178, 193, 188)
+    } else if pressed {
+        col_accent_dark()
+    } else {
+        col_accent()
+    };
+    let brush = CreateSolidBrush(fill);
+    let old_brush = SelectObject(dc, brush);
+    let pen = CreatePen(0, 1, fill);
+    let old_pen = SelectObject(dc, pen);
+    RoundRect(dc, r.left + 1, r.top + 1, r.right - 1, r.bottom - 1, 9, 9);
+    SelectObject(dc, old_pen);
+    DeleteObject(pen);
+    SelectObject(dc, old_brush);
+    DeleteObject(brush);
+    let font = if UI_PRIMARY_FONT.is_null() {
+        ui_font()
+    } else {
+        UI_PRIMARY_FONT
+    };
+    let old_font = SelectObject(dc, font);
+    SetBkMode(dc, 1);
+    SetTextColor(dc, 0x00FFFFFF);
+    let label = wide("Print label");
+    let mut tr = Rect { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+    DrawTextW(dc, label.as_ptr(), (label.len() - 1) as i32, &mut tr, 0x01 | 0x04 | 0x20);
+    SelectObject(dc, old_font);
+    if d.state & 0x0010 != 0 {
+        let focus_brush = CreateSolidBrush(0x00FFFFFF);
+        let inner = Rect { left: r.left + 4, top: r.top + 4, right: r.right - 4, bottom: r.bottom - 4 };
+        FrameRect(dc, &inner, focus_brush);
+        DeleteObject(focus_brush);
+    }
+    true
 }
 unsafe fn ui_apply_template() {
     if UI_WIDTH > 0 {
@@ -342,7 +535,7 @@ unsafe fn ui_select_all_from_edit(m: &Msg) -> bool {
         return false;
     }
     let h = m.hwnd;
-    let mut is_edit = h == EDIT || h == TOP_EDIT || h == FOOT_EDIT || h == PAD_EDIT || h == WIDTH_EDIT;
+    let mut is_edit = h == EDIT || h == TOP_EDIT || h == FOOT_EDIT || h == PAD_EDIT || h == WIDTH_EDIT || h == V_OFFSET_EDIT;
     if !is_edit {
         for i in 0..4 {
             if h == MARGIN_EDIT[i] {

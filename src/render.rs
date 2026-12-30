@@ -15,6 +15,7 @@ struct RenderConfig {
     date_pos: i32,
     date: Vec<u16>,
     margin: [f64; 4],
+    v_offset: f64,
     sec_font: [LogFont; 3],
     sec_pt: [i32; 3],
     font: LogFont,
@@ -55,6 +56,7 @@ unsafe fn capture_render_config(body: &[u16]) -> Result<RenderConfig, &'static s
         Vec::new()
     };
     let margin = margin_values().ok_or("Page margins must be numbers from 0 to 5 inches.")?;
+    let v_offset = v_offset_value().ok_or("V offset must be a number from -1 to 1 inch.")?;
     let template = split.clamp(0, 8) as usize;
     Ok(RenderConfig {
         border,
@@ -67,6 +69,7 @@ unsafe fn capture_render_config(body: &[u16]) -> Result<RenderConfig, &'static s
         date_pos,
         date,
         margin,
+        v_offset,
         sec_font: [SEC_FONT[0], SEC_FONT[1], SEC_FONT[2]],
         sec_pt: [SEC_PT[0], SEC_PT[1], SEC_PT[2]],
         font: FONT,
@@ -205,11 +208,12 @@ unsafe fn draw_label(
     let date = &cfg.date;
     let mx = 0;
     let my = 0;
+    let v_off = (cfg.v_offset * dy as f64).round() as i32;
     let margin = cfg.margin;
     let left_edge = mx + (margin[2] * dx as f64).round() as i32;
     let right_edge = width - mx - (margin[3] * dx as f64).round() as i32;
-    let top_edge = my + (margin[0] * dy as f64).round() as i32;
-    let bottom_edge = height - my - (margin[1] * dy as f64).round() as i32;
+    let top_edge = my + v_off + (margin[0] * dy as f64).round() as i32;
+    let bottom_edge = height - my + v_off - (margin[1] * dy as f64).round() as i32;
     if left_edge >= right_edge || top_edge >= bottom_edge {
         return Err("Page margins leave no printable area.");
     }

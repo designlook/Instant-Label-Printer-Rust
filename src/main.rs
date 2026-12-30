@@ -8,7 +8,7 @@ use std::{
     ptr::null_mut,
 };
 const APP_NAME: &str = "Instant Label Printer";
-const APP_VERSION: &str = "2.2.0";
+const APP_VERSION: &str = "2.2.1";
 const APP_AUTHOR: &str = "designlook";
 const APP_YEAR: &str = "2026";
 const GITHUB_URL: &str = "https://github.com/designlook/Instant-Label-Printer-Rust";
@@ -164,11 +164,12 @@ unsafe fn message(owner: H, msg: &str) {
     MessageBoxW(owner, wide(msg).as_ptr(), wide(APP_NAME).as_ptr(), 0x40);
 }
 unsafe fn child(parent: H, class: &str, label: &str, style: u32, id: usize, instance: H) -> H {
+    let static_flag = if class == "STATIC" { 0x00000080 } else { 0 };
     let h = CreateWindowExW(
         0,
         wide(class).as_ptr(),
         wide(label).as_ptr(),
-        0x50000000 | style,
+        0x50000000 | style | static_flag,
         0,
         0,
         1,
@@ -185,7 +186,7 @@ unsafe extern "system" fn window_proc(w: H, m: u32, a: usize, b: isize) -> isize
     match m {
         1 => {
             let inst = GetModuleHandleW(null());
-            HINT = child(w, "STATIC", "1. Label setup", 0, 0, inst);
+            HINT = child(w, "STATIC", "Label setup", 0, 0, inst);
             create_extras(w, inst);
             EDIT = child(
                 w,
@@ -196,7 +197,7 @@ unsafe extern "system" fn window_proc(w: H, m: u32, a: usize, b: isize) -> isize
                 inst,
             );
             create_sections(w, inst);
-            BUTTON = child(w, "BUTTON", "Print...", 0x00010000 | 1, 102, inst);
+            BUTTON = child(w, "BUTTON", "Print label", 0x00010000 | 0x0000000b, 102, inst);
             SendMessageW(EDIT, 0x00C5, 4000, 0);
             restore_texts();
             live_create(w, inst);
@@ -211,13 +212,19 @@ unsafe extern "system" fn window_proc(w: H, m: u32, a: usize, b: isize) -> isize
         5 => {
             let width = (b as u32 & 0xffff) as i32;
             let height = ((b as u32 >> 16) & 0xffff) as i32;
-            let left = (width * 52 / 100).max(610).min((width - 360).max(1));
-            MoveWindow(HINT, 16, 14, (left - 32).max(1), 26, 1);
-            layout_extras(left);
-            layout_sections(left, height);
-            MoveWindow(BUTTON, 16, (height - 46).max(58), 120, 30, 1);
+            let left = (width * 53 / 100).max(600).min((width - 430).max(1));
             ui_layout(left, width, height);
+            InvalidateRect(w, std::ptr::null(), 1);
             0
+        }
+        0x0f => {
+            ui_paint(w);
+            0
+        }
+        0x14 => 1,
+        0x135 => {
+            SetBkMode(a as H, 1);
+            GetStockObject(0) as isize
         }
         0x24 => {
             let info = &mut *(b as *mut MinMaxInfo);
@@ -228,12 +235,20 @@ unsafe extern "system" fn window_proc(w: H, m: u32, a: usize, b: isize) -> isize
         0x2b => {
             if gallery_draw(b) {
                 1
+            } else if ui_draw_action(b) {
+                1
             } else {
                 DefWindowProcW(w, m, a, b)
             }
         }
         0x138 => {
-            SetBkMode(a as H, 1);
+            let dc = a as H;
+            SetBkMode(dc, 1);
+            if b as H == MARGIN_LABEL {
+                SetTextColor(dc, col_muted());
+            } else {
+                SetTextColor(dc, 0);
+            }
             GetSysColorBrush(5) as isize
         }
         0x111 => {
@@ -341,7 +356,7 @@ fn main() {
             0,
             class.as_ptr(),
             wide(APP_NAME).as_ptr(),
-            0x00CF0000,
+            0x02CF0000,
             0x80000000u32 as i32,
             0x80000000u32 as i32,
             1300,

@@ -13,7 +13,7 @@ unsafe fn save_sec_fonts() {
     if let Some(p)=sec_font_path() { let mut s=String::new(); for i in 0..3 { let lf=SEC_FONT[i]; let end=lf.face.iter().position(|&x| x==0).unwrap_or(32); s.push_str(&format!("{}\n{}\n{}\n{}\n{}\n",String::from_utf16_lossy(&lf.face[..end]),SEC_PT[i],lf.weight,lf.italic,lf.charset)); } let _=p.parent().map(std::fs::create_dir_all); let _=std::fs::write(p,s); }
 }
 unsafe fn update_sec_button(i:usize) {
-    let lf=SEC_FONT[i]; let end=lf.face.iter().position(|&x| x==0).unwrap_or(32); let face=String::from_utf16_lossy(&lf.face[..end]); let style=if lf.weight>=700 {"Bold"} else if lf.weight>=600 {"Semibold"} else if lf.weight<=300 {"Light"} else {"Regular"}; let italic=if lf.italic!=0 {" Italic"} else {""}; let label=format!("{}  {} pt  {}{}...",face,SEC_PT[i] as f64/10.0,style,italic); SetWindowTextW(SEC_BUTTON[i],wide(&label).as_ptr());
+    let lf=SEC_FONT[i]; let end=lf.face.iter().position(|&x| x==0).unwrap_or(32); let face=String::from_utf16_lossy(&lf.face[..end]); let style=if lf.weight>=700 {"Bold"} else if lf.weight>=600 {"Semibold"} else if lf.weight<=300 {"Light"} else {"Regular"}; let italic=if lf.italic!=0 {" Italic"} else {""}; let label=format!("{}  {} pt  {}{}",face,SEC_PT[i] as f64/10.0,style,italic); SetWindowTextW(SEC_BUTTON[i],wide(&label).as_ptr());
 }
 unsafe fn sync_sec_fonts() {
     load_sec_fonts();

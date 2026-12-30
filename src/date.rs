@@ -3,7 +3,7 @@ static mut DATE_LABEL:H=null_mut(); static mut DATE_BOX:H=null_mut();
 #[link(name="kernel32")] extern "system" { fn GetLocalTime(t:*mut LocalDate); }
 fn date_path()->Option<std::path::PathBuf> { settings_path().map(|p| p.with_file_name("date.txt")) }
 unsafe fn date_create(w:H,inst:H) {
-    DATE_LABEL=child(w,"STATIC","Date position (10 px)",0,0,inst); DATE_BOX=child(w,"COMBOBOX","",0x00210003,119,inst);
+    DATE_LABEL=child(w,"STATIC","Date position",0,0,inst); DATE_BOX=child(w,"COMBOBOX","",0x00210003,119,inst);
     for s in ["Off","Top left","Top center","Top right","Bottom right","Bottom center","Bottom left"] { cb_add(DATE_BOX,s); }
     let n=date_path().and_then(|p| std::fs::read_to_string(p).ok()).and_then(|s| s.trim().parse::<usize>().ok()).filter(|n| *n<7).unwrap_or(0); SendMessageW(DATE_BOX,0x14e,n,0);
 }

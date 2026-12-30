@@ -6,21 +6,21 @@ A compact, portable Windows app written in Rust for printing labels on **DYMO La
 
 [GitHub](https://github.com/designlook/Instant-Label-Printer-Rust) · [Support on Buy Me a Coffee](https://buymeacoffee.com/3ubdnxapag)
 
-![Instant Label Printer main window](screenshots/main-window-v220.png)
+![Instant Label Printer main window](screenshots/main-window-v221.png)
 
 ## Screenshots
 
 ### Three-section template with QR code, borders, and per-section fonts
 
-![Main window with three sections and QR code](screenshots/main-window-v220.png)
+![Main window with three sections and QR code](screenshots/main-window-v221.png)
 
 ### Single-body template with date position
 
-![Single body template with date](screenshots/single-body-v220.png)
+![Single body template with date](screenshots/single-body-v221.png)
 
 ### About dialog
 
-![About Instant Label Printer](screenshots/about-dialog-v220.png)
+![About Instant Label Printer](screenshots/about-dialog-v221.png)
 
 Screenshots use demo text (`ACME SUPPLY CO.`, `123 Main Street`, `Springfield, IL 62704`).
 
@@ -31,6 +31,7 @@ Screenshots use demo text (`ACME SUPPLY CO.`, `123 Main Street`, `Springfield, I
 - **DYMO LabelWriter support** — tested with DYMO LabelWriter 400 Turbo; the same generic driver path supports other installed DYMO LabelWriter models that expose paper sizes through their Windows driver.
 - **Normal printer support** — select a regular laser/inkjet/PDF printer and an 8.5×11 or other Page size; the label layout is rendered across the selected page size. Printing runs in the background so the UI stays responsive if a driver stalls.
 - **No-printer safety** — if no printer is installed or the saved printer is no longer available, the app opens without hanging, shows a clear message, and falls back to another available printer while keeping your saved preference.
+- **Grouped settings layout** — labeled cards for **Label setup**, **Template and page**, and **Label text** with aligned fields, modern themed Windows controls, and the **Print label** action next to the live preview.
 - **Template thumbnails** — choose a three-section split, a full-label body, or a top/footer split. The section fields shown below the templates match the number of sections in the selected template.
 - **Per-section fonts** — each section has its own font family, size, weight, italic style, and script. Font settings are retained between launches.
 - **Per-section vertical alignment** — Top / Middle / Bottom per section. Defaults: 3-section templates use Top/Middle/Bottom for their three sections; 2-section templates default both sections to Middle; single-body defaults to Middle. Alignment is remembered per template across restarts.
@@ -40,6 +41,7 @@ Screenshots use demo text (`ACME SUPPLY CO.`, `123 Main Street`, `Springfield, I
 - **QR codes** — tick **QR code** beside a section to print that section's text as a QR code instead of text. QR codes scale to the section and follow alignment. QR text is limited to 213 bytes.
 - **Borders and padding** — optional border around each non-empty section, with padding in inches and border thickness in points.
 - **Page margins and date** — margins in inches from the printer's printable area edge; optional local date in a selectable position.
+- **Experimental V offset** — optional vertical offset in inches next to Page margins (negative moves up, positive moves down), persisted across restarts. It shifts the whole layout and preview. Note: the DYMO driver clips output above its printable origin, so negative offsets are cut off there; the preview reflects that clipping.
 - **Frequent label sizes at the top** — after a label/paper size has been printed 5 or more times, it appears at the top of the size list, marked with `★`, ordered by frequency, followed by the remaining sizes.
 - **Remembers your settings** — printer, label size, orientation, alignment, per-section fonts, vertical alignment, template, borders/padding, margins, date position, QR options, and the Top/Body/Footer text inputs persist across restarts. If the saved printer is unavailable, another printer is used and the saved preference is kept for when it returns.
 - **Ctrl+A select-all** — Ctrl+A selects all text inside the Top, Body, and Footer inputs (and the small numeric fields).
@@ -60,9 +62,9 @@ Screenshots use demo text (`ACME SUPPLY CO.`, `123 Main Street`, `Springfield, I
 
 Measured on Windows 11 Home x64 with the live preview running:
 
-- **Executable size:** 446.0 KB (`456,704` bytes) — statically linked with the C runtime; no separate runtime redistributable.
-- **Runtime memory:** approximately **19.5 MB working set** and **3.4 MB private memory** (peak working set ~19.5 MB).
-- **Process details:** about 8 threads and 219 handles at idle with preview active.
+- **Executable size:** 449.5 KB (`460,288` bytes) — statically linked with the C runtime; no separate runtime redistributable.
+- **Runtime memory:** approximately **17.7 MB working set** and **3.2 MB private memory** (peak working set ~17.9 MB).
+- **Process details:** about 8 threads and 194 handles at idle with preview active.
 - Actual figures vary with Windows version, loaded fonts, label complexity, and system-managed shared libraries.
 
 ## Memory Comparison vs DYMO Desktop Apps
@@ -71,7 +73,7 @@ Measured on the same Windows 11 Home x64 machine with DYMO Label Software v8.7.4
 
 | Application | Install footprint | Executable(s) | Working set | Private memory | Notes |
 |---|---|---:|---:|---:|---|
-| **Instant Label Printer (this app)** | 446.0 KB portable exe, no installer | `InstantLabelPrinter.exe` — 446.0 KB | **~19.5 MB** | **~3.4 MB** | 8 threads, 219 handles; no background service |
+| **Instant Label Printer (this app)** | 449.5 KB portable exe, no installer | `InstantLabelPrinter.exe` — 449.5 KB | **~17.7 MB** | **~3.2 MB** | 8 threads, 194 handles; no background service |
 | DYMO QuickPrint (from DYMO Label v8.7.4) | Part of ~99.2 MB DYMO Label install | `DymoQuickPrint.exe` — 1.94 MB | ~55.3 MB | ~33.4 MB | 13 threads, 486 handles |
 | DYMO Label v8.7.4 (`DLS.exe`) | ~99.2 MB estimated (82.7 MB program folder) | `DLS.exe` — 136 KB launcher + libraries | ~136.5 MB | ~101.7 MB | 27 threads, 1,778 handles |
 | DYMO PnP Service (installed with DYMO software) | Included in DYMO install | `DymoPnpService.exe` — 27 KB | ~23.5 MB | ~21.5 MB | Always-on background Windows service |
@@ -129,7 +131,7 @@ dist\InstantLabelPrinter.exe
 Or run `rustc` directly:
 
 ```powershell
-rustc --edition 2021 -C opt-level=z -C panic=abort -C target-feature=+crt-static -C strip=symbols src/main.rs -o dist/InstantLabelPrinter.exe
+rustc --edition 2021 -C opt-level=z -C panic=abort -C target-feature=+crt-static -C strip=symbols -C link-arg=/MANIFEST:EMBED -C "link-arg=/MANIFESTINPUT:src\app.manifest" src/main.rs -o dist/InstantLabelPrinter.exe
 ```
 
 The app uses `include!` to assemble the Rust source modules into one crate; no Cargo project or external crates are required.
@@ -140,6 +142,7 @@ The app uses `include!` to assemble the Rust source modules into one crate; no C
 .
 ├─ src/                         Rust source files
 │  ├─ main.rs                   Win32 window, message loop, app metadata
+│  ├─ app.manifest              Common Controls v6 theme manifest
 │  ├─ direct.rs                 Async background print job + DEVMODE handling
 │  ├─ extras.rs                 Printer detection, paper sizes, fonts, frequent sizes
 │  ├─ render.rs                 Rendering, text auto-fit, snapshot config
@@ -150,7 +153,7 @@ The app uses `include!` to assemble the Rust source modules into one crate; no C
 │  ├─ preview.rs                Enhanced-metafile preview window
 │  ├─ qr.rs                     QR code encoder
 │  ├─ qr_controls.rs            QR checkbox state
-│  ├─ margins.rs                Page margin controls
+│  ├─ margins.rs                Page margin and V offset controls
 │  ├─ date.rs                   Local date text and position
 │  ├─ section_fonts.rs          Per-section font persistence
 │  └─ ...
@@ -179,6 +182,7 @@ Settings are stored per Windows user in:
 | `appearance.txt` | Default font appearance and alignment |
 | `section_fonts.txt` | Per-section font family, size, weight, italic, script |
 | `margins.txt` | Page margins |
+| `v_offset.txt` | Experimental vertical offset (inches) |
 | `date.txt` | Date position |
 | `qr-modes.txt` | QR enabled state for each section |
 | `label_counts.txt` | Print count per size (drives frequent sizes) |
@@ -195,7 +199,7 @@ All of the above are kept across restarts, including the Top/Body/Footer text in
 - **Print job stays in the Windows queue:** Check that the printer is powered on, connected, and loaded. Clear stuck jobs from the Windows print queue and try again. Printing runs in the background, so the app does not freeze while a driver waits.
 - **Using a normal printer:** Choose the printer and an appropriate Paper size (such as Letter 8.5×11). The layout is printed across the full selected page size, not on a label roll.
 - **Printed text looks broken, gray, or borders are misaligned:** these are usually driver scaling/DPI or dithering issues. Select the exact label/paper size in the app and in the printer's advanced preferences, disable any "fit to page" scaling, set resolution/paper dimensions explicitly, and disable dithering or grayscale smoothing if the driver offers it. Instant Label Printer already renders text non-antialiased in pure black and requests monochrome output; larger or heavier fonts print more solidly on thermal labels. If blacks are still weak, clean the print head per DYMO guidance and check the label stock and print density.
-- **Extra blank margin at the top of a portrait DYMO label:** the Windows DYMO LabelWriter 400 Turbo driver reserves a physical top offset (measured about 0.23 in / 70 px at 300 dpi) that is outside the printable area. The app no longer adds its own minimum inset and now shows the printer's physical margins in the preview, so preview matches print. Use the per-section **Vertical** alignment (Top/Middle/Bottom) and Page margins to balance content inside the printable area; regular printers (for example 8.5×11 laser) do not have this label-feed offset.
+- **Extra blank margin at the top of a portrait DYMO label:** the Windows DYMO LabelWriter 400 Turbo driver reserves a physical top offset (measured about 0.23 in / 70 px at 300 dpi) that is outside the printable area. The app no longer adds its own minimum inset and shows the printer's physical margins in the preview, so preview matches print. Use the per-section **Vertical** alignment (Top/Middle/Bottom) and Page margins to balance content inside the printable area; regular printers (for example 8.5×11 laser) do not have this label-feed offset. The experimental **V offset** can shift content vertically, but the DYMO driver clips anything above the printable origin and the preview shows the same clipping.
 - **Text is too small or wraps:** Reduce the amount of text, reduce padding, change the template, or choose a larger section.
 - **Label dimensions look wrong:** Dimensions come from the selected printer driver. Compare the selected size against the loaded roll or paper.
 - **QR code will not fit:** Use a larger section, reduce padding, or shorten the QR text (maximum 213 bytes).
