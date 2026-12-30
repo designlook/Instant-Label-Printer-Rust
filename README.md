@@ -37,7 +37,7 @@ Screenshots use demo text (`ACME SUPPLY CO.`, `123 Main Street`, `Springfield, I
 - **OS:** 64-bit Windows (developed and tested on Windows 11 Home x64).
 - **Printer:** DYMO LabelWriter 400 Turbo with the official DYMO printer driver installed.
 - **Queue name:** The app currently targets a Windows print queue named exactly `DYMO LabelWriter 400 Turbo`.
-- **DYMO software:** The DYMO desktop label app and SDK are **not required at runtime**. The app only needs the installed DYMO printer driver and Windows print queue (typically obtained by running DYMO's official driver/software installer).
+- **DYMO software:** The DYMO desktop label app and SDK are **not required at runtime**. The app only needs the installed DYMO printer driver and Windows print queue. On the test setup, DYMO Label Software for Desktop Windows v8.7.4 (installer `DLS8Setup8.7.4.exe`) was used to install the DYMO LabelWriter 400 Turbo driver and queue; the DYMO Label app does not need to be open or used by this app.
 - **Driver interface:** Reads label sizes using the Windows printer driver (`DeviceCapabilities`) and prints through the Windows print spooler / GDI.
 - **Rust:** Requires a 64-bit Rust toolchain with the MSVC target to rebuild (tested with `rustc 1.101.0`).
 
@@ -52,7 +52,7 @@ Other DYMO models/queue names are not tested; the queue name is currently fixed 
 ## How to Run
 
 1. Download or clone this repository.
-2. Install the official DYMO printer driver and make sure the Windows printer queue is named `DYMO LabelWriter 400 Turbo` (the DYMO label/software package is not needed at runtime, only the driver/queue).
+2. Install the official DYMO printer driver and make sure the Windows printer queue is named `DYMO LabelWriter 400 Turbo` (DYMO Label Software for Desktop Windows v8.7.4, `DLS8Setup8.7.4.exe`, provides this driver/queue; the DYMO label/software app is not needed at runtime).
 3. Load the label roll and switch the printer on.
 4. Run:
 
