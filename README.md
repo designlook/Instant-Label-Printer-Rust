@@ -20,7 +20,7 @@ A compact, portable Windows app written in Rust for printing labels on **DYMO La
 
 ### About dialog
 
-![About Instant Label Printer](screenshots/about.png)
+![About Instant Label Printer](screenshots/about-dialog.png)
 
 Screenshots use demo text (`ACME SUPPLY CO.`, `123 Main Street`, `Springfield, IL 62704`).
 
@@ -34,6 +34,7 @@ Screenshots use demo text (`ACME SUPPLY CO.`, `123 Main Street`, `Springfield, I
 - **Template thumbnails** — choose a three-section split, a full-label body, or a top/footer split. The section fields shown below the templates match the number of sections in the selected template.
 - **Per-section fonts** — each section has its own font family, size, weight, italic style, and script. Font settings are retained between launches.
 - **Auto-fit text** — if the selected font size is too large for a section, the text is rendered at the largest size (down to 6 pt) that fits all of the section's wrapped text.
+- **Sharp monochrome output** — text is rendered non-antialiased in pure black, print jobs request monochrome output (avoiding color/grayscale dithering), and paper/label dimensions come from the selected driver at its native DPI.
 - **Live preview** — approximate label rendering updates as settings and text change.
 - **QR codes** — tick **QR code** beside a section to print that section's text as a QR code instead of text. QR codes scale to the section and follow alignment. QR text is limited to 213 bytes.
 - **Borders and padding** — optional border around each non-empty section, with padding in inches and border thickness in points.
@@ -188,6 +189,7 @@ All of the above are kept across restarts. If the saved printer is no longer ins
 - **Preview unavailable / selected printer not found:** Confirm the driver is installed and pick the printer in the **Printer** list.
 - **Print job stays in the Windows queue:** Check that the printer is powered on, connected, and loaded. Clear stuck jobs from the Windows print queue and try again. Printing runs in the background, so the app does not freeze while a driver waits.
 - **Using a normal printer:** Choose the printer and an appropriate Paper size (such as Letter 8.5×11). The layout is printed across the full selected page size, not on a label roll.
+- **Printed text looks broken, gray, or borders are misaligned:** these are usually driver scaling/DPI or dithering issues. Select the exact label/paper size in the app and in the printer's advanced preferences, disable any "fit to page" scaling, set resolution/paper dimensions explicitly, and disable dithering or grayscale smoothing if the driver offers it. Instant Label Printer already renders text non-antialiased in pure black and requests monochrome output; larger or heavier fonts print more solidly on thermal labels. If blacks are still weak, clean the print head per DYMO guidance and check the label stock and print density.
 - **Text is too small or wraps:** Reduce the amount of text, reduce padding, change the template, or choose a larger section.
 - **Label dimensions look wrong:** Dimensions come from the selected printer driver. Compare the selected size against the loaded roll or paper.
 - **QR code will not fit:** Use a larger section, reduce padding, or shorten the QR text (maximum 213 bytes).

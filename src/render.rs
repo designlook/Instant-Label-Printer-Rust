@@ -126,6 +126,7 @@ unsafe fn section_text_fits(
     let mut lf = cfg.sec_font[i];
     lf.height = -((pt * dy + 360) / 720).max(1);
     lf.width = 0;
+    lf.quality = 3;
     match measure_section_text(dc, &lf, text, aw, format) {
         Some((tw, h)) => tw <= aw && h + 2 * py <= avail_h,
         None => false,
@@ -247,6 +248,7 @@ unsafe fn draw_label(
         let mut lf = cfg.sec_font[i];
         lf.height = -((fitted_pt[i] * dy + 360) / 720).max(1);
         lf.width = 0;
+        lf.quality = 3;
         fonts[i] = CreateFontIndirectW(&lf);
         if fonts[i].is_null() {
             for f in fonts {
@@ -269,6 +271,7 @@ unsafe fn draw_label(
         lf.italic = 0;
         lf.underline = 0;
         lf.strikeout = 0;
+        lf.quality = 3;
         fonts[3] = CreateFontIndirectW(&lf);
         if fonts[3].is_null() {
             for f in fonts {
@@ -403,6 +406,7 @@ unsafe fn draw_label(
             }
         }
         SetBkMode(dc, 1);
+        SetTextColor(dc, 0);
         if printing {
             let title = wide(APP_NAME);
             let doc = DocInfo {

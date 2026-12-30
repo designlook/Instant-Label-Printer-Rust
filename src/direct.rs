@@ -59,11 +59,12 @@ unsafe fn apply_paper_data(
         return false;
     }
     let b = std::slice::from_raw_parts_mut(mode.as_mut_ptr().cast::<u8>(), len);
-    let fields = (u32::from_le_bytes([b[72], b[73], b[74], b[75]]) | 0x10003) & !0x0c;
+    let fields = (u32::from_le_bytes([b[72], b[73], b[74], b[75]]) | 0x10003 | 0x800) & !0x0c;
     b[72..76].copy_from_slice(&fields.to_le_bytes());
     let orient: u16 = if landscape { 2 } else { 1 };
     b[76..78].copy_from_slice(&orient.to_le_bytes());
     b[78..80].copy_from_slice(&paper_id.to_le_bytes());
+    b[92..94].copy_from_slice(&1u16.to_le_bytes());
     b[102..166].fill(0);
     for (i, c) in paper_name.iter().take(31).enumerate() {
         b[102 + i * 2..104 + i * 2].copy_from_slice(&c.to_le_bytes());
