@@ -20,7 +20,7 @@ A compact, portable Windows app written in Rust for printing labels on **DYMO La
 
 ### About dialog
 
-![About Instant Label Printer](screenshots/about-dialog.png)
+![About Instant Label Printer](screenshots/about-dialog-v212.png)
 
 Screenshots use demo text (`ACME SUPPLY CO.`, `123 Main Street`, `Springfield, IL 62704`).
 

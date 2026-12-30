@@ -122,11 +122,12 @@ unsafe fn section_text_fits(
     format: u32,
     dy: i32,
     pt: i32,
+    quality: u8,
 ) -> bool {
     let mut lf = cfg.sec_font[i];
     lf.height = -((pt * dy + 360) / 720).max(1);
     lf.width = 0;
-    lf.quality = 3;
+    lf.quality = quality;
     match measure_section_text(dc, &lf, text, aw, format) {
         Some((tw, h)) => tw <= aw && h + 2 * py <= avail_h,
         None => false,
@@ -142,13 +143,14 @@ unsafe fn fit_section_font(
     py: i32,
     format: u32,
     dy: i32,
+    quality: u8,
 ) -> Result<i32, &'static str> {
     let max_pt = cfg.sec_pt[i];
-    if section_text_fits(dc, cfg, i, text, aw, avail_h, py, format, dy, max_pt) {
+    if section_text_fits(dc, cfg, i, text, aw, avail_h, py, format, dy, max_pt, quality) {
         return Ok(max_pt);
     }
     let min_pt = 60;
-    if !section_text_fits(dc, cfg, i, text, aw, avail_h, py, format, dy, min_pt) {
+    if !section_text_fits(dc, cfg, i, text, aw, avail_h, py, format, dy, min_pt, quality) {
         return Err("Text does not fit its section even at the smallest font size. Reduce the text or padding, or choose a different split.");
     }
     let mut lo = min_pt;
@@ -156,7 +158,7 @@ unsafe fn fit_section_font(
     let mut best = min_pt;
     while lo <= hi {
         let mid = lo + (hi - lo) / 2;
-        if section_text_fits(dc, cfg, i, text, aw, avail_h, py, format, dy, mid) {
+        if section_text_fits(dc, cfg, i, text, aw, avail_h, py, format, dy, mid, quality) {
             best = mid;
             lo = mid + 1;
         } else {
@@ -235,20 +237,21 @@ unsafe fn draw_label(
         return Err("Page margins leave no printable area.");
     }
     let mut fitted_pt = cfg.sec_pt;
+    let font_quality: u8 = if printing { 3 } else { 0 };
     for i in 0..3 {
         if qrs[i].is_some() || String::from_utf16_lossy(&texts[i]).trim().is_empty() {
             continue;
         }
         let y1 = top_edge + ah * cuts[i] / den;
         let y2 = top_edge + ah * cuts[i + 1] / den;
-        fitted_pt[i] = fit_section_font(dc, cfg, i, &texts[i], aw, y2 - y1, py, format, dy)?;
+        fitted_pt[i] = fit_section_font(dc, cfg, i, &texts[i], aw, y2 - y1, py, format, dy, font_quality)?;
     }
     let mut fonts: [H; 4] = [null_mut(); 4];
     for i in 0..3 {
         let mut lf = cfg.sec_font[i];
         lf.height = -((fitted_pt[i] * dy + 360) / 720).max(1);
         lf.width = 0;
-        lf.quality = 3;
+        lf.quality = font_quality;
         fonts[i] = CreateFontIndirectW(&lf);
         if fonts[i].is_null() {
             for f in fonts {
@@ -271,7 +274,7 @@ unsafe fn draw_label(
         lf.italic = 0;
         lf.underline = 0;
         lf.strikeout = 0;
-        lf.quality = 3;
+        lf.quality = font_quality;
         fonts[3] = CreateFontIndirectW(&lf);
         if fonts[3].is_null() {
             for f in fonts {

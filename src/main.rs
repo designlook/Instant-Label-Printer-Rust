@@ -8,7 +8,7 @@ use std::{
     ptr::null_mut,
 };
 const APP_NAME: &str = "Instant Label Printer";
-const APP_VERSION: &str = "2.1.1";
+const APP_VERSION: &str = "2.1.2";
 const APP_AUTHOR: &str = "designlook";
 const APP_YEAR: &str = "2026";
 const GITHUB_URL: &str = "https://github.com/designlook/Instant-Label-Printer-Rust";
