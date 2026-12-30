@@ -1,0 +1,15 @@
+param(
+    [string]$Out = "dist\DymoLabel-v2.exe"
+)
+
+$ErrorActionPreference = "Stop"
+$root = Split-Path -Parent $MyInvocation.MyCommand.Path
+Push-Location $root
+try {
+    $dir = Split-Path -Parent $Out
+    if ($dir) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
+    & rustc --edition 2021 -C opt-level=z -C panic=abort -C target-feature=+crt-static -C strip=symbols src/main.rs -o $Out
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+} finally {
+    Pop-Location
+}

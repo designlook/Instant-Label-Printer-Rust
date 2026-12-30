@@ -1,0 +1,9 @@
+# Local artifacts and scratch files
+*.pdb
+/*.exe
+/*.rs
+/*.rs.*
+/*.bak
+/build-errors.txt
+/README*.txt
+/.commandcode/
